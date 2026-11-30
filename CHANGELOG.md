@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.70.0 — 2026-11-30 — Björn Allvin
+
+- **Tags on features**, for Signum services that tag features. New command `feature-tags <feature-id>` with the same flags as items: `--tags a,b` replaces the set, `--add-tag`/`--remove-tag` are repeatable, `--clear-tags` empties it. Against an older service it says the service can't tag features yet and changes nothing.
+- **`list-features` shows a feature's tags** at the end of its line, and **`tags` counts features** beside backlog items and bugs.
+
 ## 0.69.0 — 2026-11-24 — Björn Allvin
 
 - **Visual mockups**, for services with the mockup document type (Signum 0.185.0 on). A mockup is a single HTML file kept as `mockups/<name>.html` in a feature folder, with its sync header in an HTML comment. `create-doc` accepts `mockups/<name>.html`; pull, push and the edit hook include mockups and never push other HTML.

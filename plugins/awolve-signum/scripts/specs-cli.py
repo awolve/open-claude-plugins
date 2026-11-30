@@ -30,6 +30,9 @@ Usage:
     specs-cli.py set-responsible <feature-id> <email>
     specs-cli.py set-responsible <feature-id> --unassign
                                        — Set or clear the person responsible for a feature
+    specs-cli.py feature-tags <feature-id> [--tags a,b | --add-tag T | --remove-tag T | --clear-tags]
+                                       — Tag a feature, from the project's tags (create them with tag-create).
+                                         --tags replaces the set; --add-tag/--remove-tag are repeatable
     specs-cli.py create-feature <project-id> <name> [--status STATUS] [--description TEXT] [--responsible EMAIL]
                                        — Create a new feature in a project
     specs-cli.py create-feature <project-id> --from-item <item-#N> [--name SLUG] [--status STATUS] [--responsible EMAIL]
@@ -3162,6 +3165,8 @@ def list_tags(project_id, as_json=False):
         backlog = t.get("backlogCount", 0)
         bugs = t.get("bugCount", 0)
         breakdown = f"{backlog} backlog · {bugs} bug(s)" if usage else "unused"
+        if usage and t.get("featureCount"):
+            breakdown += f" · {t['featureCount']} feature(s)"
         print(f"  #{name.ljust(width)}  {t.get('color', '?'):<7} {breakdown}")
         desc = t.get("description")
         if desc:
@@ -6935,6 +6940,76 @@ def set_title(feature_id, title):
     print(f"Signum: feature {feature_id} title → {title!r}")
 
 
+def set_feature_tags(feature_id, replace=None, add=None, remove=None, clear=False):
+    """Apply tags to a feature, from the same vocabulary as items and bugs.
+
+    Same flags as backlog-update: --tags replaces the set, --add-tag and
+    --remove-tag change it, --clear-tags empties it. The service takes the
+    resulting set, so deltas are applied to what the feature wears now.
+    """
+    if "/" not in feature_id:
+        print(f"Signum: feature id must be 'project/name' (got '{feature_id}')", file=sys.stderr)
+        sys.exit(1)
+    cfg, headers = _require_config_and_auth()
+    import urllib.parse
+    service_url = cfg["service_url"]
+    url = f"{service_url}/api/features/lookup?id={urllib.parse.quote(feature_id, safe='')}"
+
+    current = []
+    if add or remove:
+        try:
+            status_code, body = api_request(url, headers=headers)
+        except ConnectionError as e:
+            print(f"Signum: failed to read feature — {e}", file=sys.stderr)
+            sys.exit(1)
+        if status_code == 404:
+            print(f"Signum: feature '{feature_id}' not found", file=sys.stderr)
+            sys.exit(1)
+        if status_code != 200:
+            print(f"Signum: failed to read feature (HTTP {status_code})", file=sys.stderr)
+            sys.exit(1)
+        data = json.loads(body)
+        if "tags" not in data:
+            print("Signum: this Signum service can't tag features yet", file=sys.stderr)
+            sys.exit(1)
+        current = data.get("tags") or []
+
+    tags = _resolve_tag_edit(current, replace=replace, add=add, remove=remove, clear=clear)
+    if tags is None:
+        print("Signum: nothing to change — pass --tags, --add-tag, --remove-tag or --clear-tags", file=sys.stderr)
+        sys.exit(1)
+
+    try:
+        status_code, body = api_request(
+            url, method="PATCH",
+            headers={**headers, "Content-Type": "application/json"},
+            data={"tags": tags},
+        )
+    except ConnectionError as e:
+        print(f"Signum: failed to update tags — {e}", file=sys.stderr)
+        sys.exit(1)
+    if status_code == 404:
+        print(f"Signum: feature '{feature_id}' not found", file=sys.stderr)
+        sys.exit(1)
+    if _print_tag_error(status_code, body):
+        sys.exit(1)
+    if status_code not in (200, 201):
+        try:
+            err = json.loads(body).get("error", body)
+        except (json.JSONDecodeError, AttributeError):
+            err = body
+        print(f"Signum: failed to update tags (HTTP {status_code}): {err}", file=sys.stderr)
+        sys.exit(1)
+
+    data = json.loads(body)
+    if "tags" not in data:
+        # An older service ignores the field and answers 200.
+        print("Signum: this Signum service can't tag features yet — nothing was changed", file=sys.stderr)
+        sys.exit(1)
+    names = _tag_suffix(data).strip() or "(no tags)"
+    print(f"Signum: feature {feature_id} tags → {names}")
+
+
 # Spec 048: the service reuses spec 022's assignee codes for the responsible
 # person, plus two of its own. Translated, never echoed — a bare code tells the
 # user nothing about what to do next.
@@ -7881,7 +7956,7 @@ def _feature_row(f, items_by_feature=None):
         items = items_by_feature.get(f.get("id"), [])
     summary = _stage_summary(items or [])
     tail = f"  · {summary}" if summary else ""
-    return f"  [{status_marker}] {name:40s}  {feat_status:15s}  {docs:10s}  {_responsible_label(f)}{tail}".rstrip()
+    return f"  [{status_marker}] {name:40s}  {feat_status:15s}  {docs:10s}  {_responsible_label(f)}{tail}{_tag_suffix(f)}".rstrip()
 
 
 def _responsible_phrase(responsible, include_all):
@@ -10528,6 +10603,37 @@ def main():
                   "       specs-cli.py set-responsible <feature-id> --unassign", file=sys.stderr)
             sys.exit(1)
         set_responsible(positional[0], None if unassign else positional[1])
+    elif cmd == "feature-tags":
+        positional, replace, add, remove, clear = [], None, [], [], False
+        i = 1
+        while i < len(args):
+            a = args[i]
+            if a == "--clear-tags":
+                clear = True
+            elif a in ("--tags", "--add-tag", "--remove-tag"):
+                if i + 1 >= len(args):
+                    print(f"Signum: {a} requires a value", file=sys.stderr)
+                    sys.exit(1)
+                if a == "--tags":
+                    replace = args[i + 1]
+                elif a == "--add-tag":
+                    add.append(args[i + 1])
+                else:
+                    remove.append(args[i + 1])
+                i += 1
+            elif a.startswith("--"):
+                print(f"Signum: unknown flag '{a}' for feature-tags", file=sys.stderr)
+                sys.exit(1)
+            else:
+                positional.append(a)
+            i += 1
+        if len(positional) != 1:
+            print("Usage: specs-cli.py feature-tags <feature-id> [--tags a,b | --add-tag T | --remove-tag T | --clear-tags]", file=sys.stderr)
+            sys.exit(1)
+        if replace is not None and (add or remove):
+            print("Signum: --tags replaces the whole set; combine --add-tag/--remove-tag instead", file=sys.stderr)
+            sys.exit(1)
+        set_feature_tags(positional[0], replace=replace, add=add, remove=remove, clear=clear)
     elif cmd == "set-description":
         if len(args) < 3:
             print("Usage: specs-cli.py set-description <feature-id> <text>", file=sys.stderr)

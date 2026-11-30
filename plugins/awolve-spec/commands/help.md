@@ -44,6 +44,7 @@ Print the following command reference. Do NOT run any scripts — just display t
 | `/awolve-spec:set-description` | Set or clear a feature's short description |
 | `/awolve-spec:set-title` | Update a feature's display title without renaming the slug |
 | `/awolve-spec:set-responsible` | Set or clear the person responsible for a feature |
+| `/awolve-spec:feature-tags` | Add, remove or replace the tags on a feature |
 
 ### Backlog & Bugs
 | Command | Description |

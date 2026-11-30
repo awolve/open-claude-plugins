@@ -78,6 +78,7 @@ Run `/awolve-signum:help` for the full list, or see below:
 |---------|-------------|
 | `/awolve-signum:list-features` | List features in a project, or the ones someone is responsible for |
 | `/awolve-signum:set-responsible` | Set or clear the person responsible for a feature |
+| `/awolve-signum:feature-tags` | Add, remove or replace the tags on a feature |
 | `/awolve-signum:create-feature` | Create a new feature |
 | `/awolve-signum:rename-feature` | Rename a feature |
 | `/awolve-signum:delete-feature` | Delete a feature and all its documents |
@@ -111,7 +112,7 @@ Run `/awolve-signum:help` for the full list, or see below:
 | `/awolve-signum:bug` | Report a new bug |
 | `/awolve-signum:edit-backlog-comment` | Edit your own comment on a backlog item |
 | `/awolve-signum:edit-bug-comment` | Edit your own comment on a bug |
-| `/awolve-signum:tags` | List a project's tags and how many items use each |
+| `/awolve-signum:tags` | List a project's tags and how many items and features use each |
 | `/awolve-signum:tag-create` | Create a tag (warns when a similar one exists) |
 
 ### Feedback users
