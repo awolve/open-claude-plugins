@@ -7954,7 +7954,7 @@ def list_features(project_id, responsible=None, include_all=False):
             sys.exit(1)
         features = _filter_by_responsible(features, *responsible)
         if not include_all:
-            features = [f for f in features if f.get("status") != "completed"]
+            features = [f for f in features if (f.get("state") or f.get("status")) != "completed"]
         if not features:
             print(f"Signum: no {_responsible_phrase(responsible, include_all)} in '{project_id}'")
             return
@@ -7970,8 +7970,12 @@ def list_features(project_id, responsible=None, include_all=False):
 
 _FEATURE_STATUS_MARKERS = {
     "idea": ".",
+    "new": ".",
     "specifying": "*",
+    "planned": "-",
     "in_progress": ">",
+    "blocked": "!",
+    "ready_for_testing": "t",
     "completed": "+",
     "archived": "x",
 }
@@ -7980,7 +7984,10 @@ _FEATURE_STATUS_MARKERS = {
 def _feature_row(f, items_by_feature=None):
     """One line of `list-features`: marker, name, status, docs, responsible, items."""
     name = f.get("name", "?")
-    feat_status = f.get("status", "?")
+    # A service with shared statuses sends the real one in `state`; its `status`
+    # keeps the old vocabulary, where blocked, planned and ready_for_testing all
+    # read as in_progress.
+    feat_status = f.get("state") or f.get("status", "?")
     status_marker = _FEATURE_STATUS_MARKERS.get(feat_status, "?")
     docs = f"{f['documentCount']} doc(s)" if "documentCount" in f else ""
     items = f.get("items")
@@ -7988,7 +7995,7 @@ def _feature_row(f, items_by_feature=None):
         items = items_by_feature.get(f.get("id"), [])
     summary = _stage_summary(items or [])
     tail = f"  · {summary}" if summary else ""
-    return f"  [{status_marker}] {name:40s}  {feat_status:15s}  {docs:10s}  {_responsible_label(f)}{tail}{_tag_suffix(f)}".rstrip()
+    return f"  [{status_marker}] {name:40s}  {feat_status:17s}  {docs:10s}  {_responsible_label(f)}{tail}{_tag_suffix(f)}".rstrip()
 
 
 def _responsible_phrase(responsible, include_all):

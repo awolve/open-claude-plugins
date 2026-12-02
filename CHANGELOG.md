@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.72.0 — 2026-12-02 — Björn Allvin
+
+- **`list-features` shows the real status.** On a Signum service with shared statuses, a feature set to `blocked`, `planned` or `ready_for_testing` was listed as `in_progress`: the command printed the old `status` field, where those three read as `in_progress`. It now prints the shared `state` when the service sends one, with markers `!` blocked, `-` planned and `t` ready for testing. So `set-status <feature> blocked` no longer looks as if it did nothing. Older services are unchanged.
+
 ## 0.71.0 — 2026-12-02 — Björn Allvin
 
 - **`order-move` tells features and items apart.** `#N` only finds an item or bug; a feature is named by its folder name (`038-pocket-recorder`) or its spec number. A bare number that is both a feature and an item in the order is refused instead of moving whichever came first. `my-work` and `order-move` now print a feature by its folder name, so what they print can be passed straight back.
