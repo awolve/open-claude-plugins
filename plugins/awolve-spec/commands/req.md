@@ -17,8 +17,10 @@ The user's argument "$ARGUMENTS" may contain a project name, feature name, or bo
 **Starting from a backlog item.** When the argument names an item, the feature is created *from* it, and the item is linked to the new feature as the one that delivers it:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-feature <project-id> --from-item <item-number>
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-feature <project-id> --from-item <item-number> --responsible <your email>
 ```
+
+`--responsible` is the person running the session unless they name someone else (see `/awolve-spec:create-feature`).
 
 This picks the folder name from the item's title (pass `--name <slug>` to choose your own — a title that works as a backlog line is not always a good folder name), keeps the item's title as the feature's title, creates the folder, registers the feature and sets the link. It refuses an epic, since an epic ships nothing of its own, and an item that already delivers a feature. It does **not** change the item's status: whether work has started is still the item's own fact.
 
@@ -105,7 +107,7 @@ If the feature was created from a backlog item (step 1), it is already registere
 If this is a new feature (folder didn't exist before), register it in Signum:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-feature <project-id> <feature-name>
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-feature <project-id> <feature-name> --responsible <your email>
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-doc <project-id> <feature-name> requirements.md
 ```
 

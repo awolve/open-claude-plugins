@@ -84,8 +84,8 @@ Print the following command reference. Do NOT run any scripts — just display t
 | `/awolve-signum:bug-report` | Bug SLA report for a period: new bugs, time to handled, fixed and done |
 | `/awolve-signum:my-daily` | What was assigned to you recently, across all your projects (the daily mail's list) |
 | `/awolve-signum:my-weekly` | Everything open assigned to you, across all your projects (the weekly mail's list) |
-| `/awolve-signum:my-work` | Your own order of work across projects (or a person's); the first is the Now |
-| `/awolve-signum:order-move` | Move one item in that order, after another item or to the top |
+| `/awolve-signum:my-work` | Your own order of work across projects (or a person's), with the Now on top when one is set |
+| `/awolve-signum:order-move` | Move one item or feature in that order: into the Now, to the top, or after another |
 | `/awolve-signum:bug` | Report a new bug |
 | `/awolve-signum:view-bug` | Show full details of a single bug (`--images` saves its screenshots) |
 | `/awolve-signum:update-bug` | Edit a bug's title, description, severity, assignee, tags, deployment info, or epic |

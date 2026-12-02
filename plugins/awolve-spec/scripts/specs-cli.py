@@ -145,7 +145,7 @@ Usage:
                                          (the weekly mail "My current things in Signum")
     specs-cli.py my-work [--person EMAIL] [--json]
                                        — Your own order across projects (or another person's); the first is the Now
-    specs-cli.py order-move <project-id> '#N' (--after <project>/#M | --top) [--person EMAIL]
+    specs-cli.py order-move <project-id> '#N' (--now | --top | --after <project>/#M) [--person EMAIL]
                                        — Move one item in your (or a person's) order
     specs-cli.py bugs [project-id] [--source widget] [--assignee EMAIL|--unassigned] [--tag TAG ...] [--untagged]
                                        — List open bugs for a project (or all configured projects);
@@ -3485,6 +3485,9 @@ def _work_order(method, path, params=None, body=None):
 
 
 def _order_ref(item):
+    # A feature by its folder name: `#N` names an item, and the two can share a number.
+    if item.get("type") == "feature" and item.get("featureName"):
+        return f"{item.get('projectId')}/{item.get('featureName')}"
     return f"{item.get('projectId')}/#{item.get('number')}"
 
 
@@ -3517,11 +3520,18 @@ def my_work(person=None, as_json=False):
     _print_work_order(data)
 
 
-def order_move(project_id, ref, after=None, top=False, person=None):
-    """Move one item in a person's order: right after another item, or to the top.
+def order_move(project_id, ref, after=None, top=False, now=False, person=None):
+    """Move one item in a person's order: right after another item, to the top, or into the Now.
 
-    Items are named `<project>/#N` (or `#N` in `project_id`), looked up in the
-    person's own order, since only items in it can be moved within it.
+    The Now is set by hand only (spec 054): the row pinned under `now`. `--top`
+    puts a row first without making it the Now.
+
+    Looked up in the person's own order, since only rows in it can be moved
+    within it. An item or bug is `#N`; a feature is its folder name
+    (`038-pocket-recorder`) or its spec number (`038`). Either may carry
+    `<project>/` in front. A feature and an item can share a number in one
+    project, so `#N` only ever finds an item, and a bare number that fits both
+    is refused rather than guessed.
     """
     who = person or "me"
     status_code, data = _work_order("GET", "/api/portal/work-order", {"person": who})
@@ -3531,18 +3541,40 @@ def order_move(project_id, ref, after=None, top=False, person=None):
     items = data.get("items") or []
 
     def find(text, default_project):
-        project, _, number = text.rpartition("/")
+        project, _, name = text.rpartition("/")
         project = project or default_project
-        number = number.lstrip("#")
-        for i in items:
-            if i.get("projectId") == project and str(i.get("number")) == number:
-                return i
-        print(f"Signum: {project}/#{number} is not in this person's open order", file=sys.stderr)
-        sys.exit(1)
+        rows = [i for i in items if i.get("projectId") == project]
+        if name.startswith("#"):
+            number = name[1:]
+            hits = [i for i in rows if i.get("type") != "feature" and str(i.get("number")) == number]
+        elif re.match(r"^\d{1,4}-", name):
+            hits = [i for i in rows if i.get("type") == "feature" and i.get("featureName") == name]
+        elif name.isdigit():
+            hits = [i for i in rows if str(i.get("number")) == str(int(name))]
+            if len({i.get("type") == "feature" for i in hits}) > 1:
+                print(f"Signum: {project}/{name} is both a feature and an item in this order — write '#{int(name)}' for the item, "
+                      f"or the feature's folder name ({next(i.get('featureName') for i in hits if i.get('type') == 'feature')})", file=sys.stderr)
+                sys.exit(1)
+        else:
+            hits = []
+        if not hits:
+            print(f"Signum: {project}/{name} is not in this person's open order", file=sys.stderr)
+            sys.exit(1)
+        return hits[0]
 
     item = find(ref, project_id)
-    after_id = None if top else find(after, project_id)["id"]
-    status_code, data = _work_order("PUT", "/api/portal/work-order/move", body={"person": who, "itemId": item["id"], "afterId": after_id})
+    after = None if top or now else find(after, project_id)
+    # Spec 054's shape moves any row by its key (`item:<id>`, `feature:<id>`);
+    # itemId/afterId is the spec 053 shape, kept for a service from before it,
+    # which can only move items.
+    body = {
+        "person": who,
+        "key": item.get("key") or f"item:{item['id']}",
+        "under": "now" if now else (after.get("key") or f"item:{after['id']}") if after else None,
+        "itemId": item["id"],
+        "afterId": after["id"] if after else None,
+    }
+    status_code, data = _work_order("PUT", "/api/portal/work-order/move", body=body)
     if status_code == 409:
         print("Signum: the order changed meanwhile — run my-work and try again", file=sys.stderr)
         sys.exit(1)
@@ -9780,17 +9812,18 @@ def main():
         my_work(person=person, as_json="--json" in args)
     elif cmd == "order-move":
         if len(args) < 3:
-            print("Usage: specs-cli.py order-move <project-id> '#N' (--after <project>/#M | --top) [--person EMAIL]", file=sys.stderr)
+            print("Usage: specs-cli.py order-move <project-id> '#N' (--now | --top | --after <project>/#M) [--person EMAIL]", file=sys.stderr)
             sys.exit(1)
         after = person = None
         for i, a in enumerate(args):
             if a == "--after" and i + 1 < len(args): after = args[i + 1]
             if a == "--person" and i + 1 < len(args): person = args[i + 1]
         top = "--top" in args
-        if (after is None) == (not top):
-            print("Signum: give exactly one of --after <project>/#M or --top", file=sys.stderr)
+        now = "--now" in args
+        if sum([after is not None, top, now]) != 1:
+            print("Signum: give exactly one of --now, --top or --after <project>/#M", file=sys.stderr)
             sys.exit(1)
-        order_move(args[1], args[2], after=after, top=top, person=person)
+        order_move(args[1], args[2], after=after, top=top, now=now, person=person)
     elif cmd == "bugs":
         proj = args[1] if len(args) > 1 and not args[1].startswith("-") else None
         VALUE_FLAGS_BUGS = {"--assignee", "--tag", "--status", "--source"}

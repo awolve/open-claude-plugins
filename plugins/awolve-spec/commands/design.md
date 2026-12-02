@@ -87,9 +87,11 @@ Adapt the template to the feature — not every section applies to every feature
 If this is a new feature (folder didn't exist before), register it in Signum:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-feature <project-id> <feature-name>
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-feature <project-id> <feature-name> --responsible <your email>
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-doc <project-id> <feature-name> design.md
 ```
+
+`--responsible` is the person running the session unless they name someone else (see `/awolve-spec:create-feature`).
 
 Then re-read the file to pick up the sync frontmatter that was added. The PostToolUse hook will handle pushes from here.
 

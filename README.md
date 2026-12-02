@@ -107,8 +107,8 @@ Run `/awolve-signum:help` for the full list, or see below:
 | `/awolve-signum:bug-report` | Bug SLA report for a period: new bugs, time to handled, fixed and done |
 | `/awolve-signum:my-daily` | What was assigned to you recently, across all your projects (the daily mail's list) |
 | `/awolve-signum:my-weekly` | Everything open assigned to you, across all your projects (the weekly mail's list) |
-| `/awolve-signum:my-work` | Your own order of work across projects (or a person's); the first is the Now |
-| `/awolve-signum:order-move` | Move one item in that order, after another item or to the top |
+| `/awolve-signum:my-work` | Your own order of work across projects (or a person's), with the Now on top when one is set |
+| `/awolve-signum:order-move` | Move one item or feature in that order: into the Now, to the top, or after another |
 | `/awolve-signum:bug` | Report a new bug |
 | `/awolve-signum:edit-backlog-comment` | Edit your own comment on a backlog item |
 | `/awolve-signum:edit-bug-comment` | Edit your own comment on a bug |

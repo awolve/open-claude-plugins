@@ -94,8 +94,8 @@ Otherwise create each item and link it to the feature:
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-create <project-id> "<feature title>"
 # Put the feature under the epic (new or existing); its items follow it:
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-set <project-id> <feature-name> E<n>
-# Each item:
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add <project-id> "<item title>" "<one-paragraph description>" medium
+# Each item, assigned to the person running the session unless they name someone else:
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add <project-id> "<item title>" "<one-paragraph description>" medium --assignee <your email>
 # Link it — read the item number from the previous command's output:
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update <project-id> <item-number> --feature <feature-name>
 ```

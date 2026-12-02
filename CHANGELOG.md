@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.71.0 — 2026-12-02 — Björn Allvin
+
+- **`order-move` tells features and items apart.** `#N` only finds an item or bug; a feature is named by its folder name (`038-pocket-recorder`) or its spec number. A bare number that is both a feature and an item in the order is refused instead of moving whichever came first. `my-work` and `order-move` now print a feature by its folder name, so what they print can be passed straight back.
+- **New work is yours by default.** `create-feature`, `backlog-add`, and the `req`, `design` and `plan` steps that create features and items now tell the session to pass `--responsible` / `--assignee` with the email of the person running it, unless they name someone else or ask for it unassigned. Before, new work was left with no owner and showed up in nobody's My work. The session then says who it went to ("Created Item #42, assigned to you").
+- **The Now follows the work, confirmed.** When a session starts on a feature or item of the person running it, making it their Now is the default: the session proposes it ("I'll make Item #42 your Now. OK?") and runs `order-move … --now` once they confirm, skipping it only on a no.
+- **`order-move --now` sets the Now.** On services with spec 054, `--top` only puts a row first; the Now is a separate, hand-set pin, so the old docs ("`--top` makes it the Now") were wrong there. `--now` sets it. The `my-work` doc, help and README no longer call the first row the Now: most people have none set, and only a hand-set Now is one. The `my-work` doc also lists the JSON fields as the service sends them (`type`, `key`, `state`, `featureName`; `placed` is `pin` or `rule`).
+- **`order-move` moves features.** It sent spec 053's item-only request, so moving a feature failed with "Item not found". It now sends each row's key (`item:…` / `feature:…`), with the old fields kept for services from before spec 054.
+
 ## 0.70.0 — 2026-11-30 — Björn Allvin
 
 - **Tags on features**, for Signum services that tag features. New command `feature-tags <feature-id>` with the same flags as items: `--tags a,b` replaces the set, `--add-tag`/`--remove-tag` are repeatable, `--clear-tags` empties it. Against an older service it says the service can't tag features yet and changes nothing.
