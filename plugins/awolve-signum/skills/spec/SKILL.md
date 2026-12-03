@@ -68,6 +68,15 @@ A suggestion is a proposed next version of a document. It changes nothing until 
 - **To merge a suggestion with Claude** (the reviewer asked for it, or the portal handed over a prompt): `suggestion show <id>` for its text and the version it was made on, `suggestion diff <id>` for what it changed. Edit the synced file so both the newer changes and the suggestion's survive, let the hook push it, then `suggestion link <id> <new version>` so the suggestion shows as accepted.
 - Accepting, rejecting and linking are the reviewer's calls. Confirm with the person before running them: the author is told.
 
+### Prototypes
+
+A prototype is a small working app with fake data that people click through and comment on before a feature is built. Use it instead of a mockup when the review is about flow and state across several screens, not about one static page.
+
+- **It lives in the project's code repo**, by convention under `prototypes/<name>/` with `index.html` at the top, never in the synced specs folder. Signum stores each push as a numbered version that never changes.
+- **Report the screen.** Call `Signum.screen("<id>", "<label>")` on every screen change and register `Signum.onGoto(...)`, so comments land on the right screen and a click on a comment jumps there.
+- **The loop:** `prototype comments <project>/<name> --open`, read each screenshot, fix the folder, `prototype push`, then `prototype reply` to each comment you handled with what changed and in which version. Leave resolving and approving to the reviewer and the owner.
+- `/awolve-signum:prototype` has the full command forms, the push limits (10 MB, 200 files, `index.html` required) and the image warning.
+
 ### Commands — sync and management
 
 - `/awolve-signum:pull` — Pull latest spec files from the service
@@ -149,6 +158,8 @@ Full subcommand surface:
 | `delete-comment <comment-id>` | Delete a spec-doc comment (author only). Hard delete, audited. Confirm with user before calling — visible. |
 | `comments <file-path>` / `comment <file-path> <body> [--inline --anchor <text>]` | Read / add comments |
 | `resolve-comment <comment-id>` | Resolve a comment |
+| `prototype push <project>/<name> <folder> [--title T]` / `prototype list <project>` | Push a prototype folder as its next version / list a project's prototypes |
+| `prototype comments <project>/<name> [--open]` / `prototype reply <project>/<name> <n> "<text>"` | Review comments with screenshots saved locally / reply to one |
 | `suggestion create <spec-file> <copy> [--note "..."]` | Suggest the copy's text as the next version, without changing the document. The copy must be outside the synced folder. |
 | `suggestion list <spec-file> [--all]` / `suggestion list --to-me\|--mine` | Open suggestions on a document (`--all` adds decided ones), the ones waiting for you to review, or your own |
 | `suggestion show <id> [--out <file>]` / `suggestion diff <id> [--against base\|latest]` | A suggestion's text and the version it was made on / what it changed |

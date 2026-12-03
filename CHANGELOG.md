@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.75.1 — 2026-12-03 — Björn Allvin
+
+- **The `spec` skill knows prototypes.** A Prototypes section says when a prototype beats a mockup, where it lives, how it reports its screen, and the comments → fix → push → reply loop; the CLI reference lists the `prototype` subcommands.
+
 ## 0.75.0 — 2026-12-03 — Björn Allvin
 
 - **Prototypes.** On a Signum service with prototypes, a new `prototype` command: `push <project>/<name> <folder>` uploads a folder as the next version (checks `index.html`, 10 MB and 200 files before upload, and warns about images from other sites, which may not show in screenshots); `list` shows a project's prototypes; `comments --open` lists open review comments with screen, version, spot and author, and downloads each screenshot to `.signum/proto/<name>/`; `reply` answers a comment as you. See `/awolve-signum:prototype`.
