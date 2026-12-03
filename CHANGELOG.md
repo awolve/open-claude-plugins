@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.75.0 — 2026-12-03 — Björn Allvin
+
+- **Prototypes.** On a Signum service with prototypes, a new `prototype` command: `push <project>/<name> <folder>` uploads a folder as the next version (checks `index.html`, 10 MB and 200 files before upload, and warns about images from other sites, which may not show in screenshots); `list` shows a project's prototypes; `comments --open` lists open review comments with screen, version, spot and author, and downloads each screenshot to `.signum/proto/<name>/`; `reply` answers a comment as you. See `/awolve-signum:prototype`.
+
 ## 0.74.0 — 2026-12-03 — Björn Allvin
 
 - **Suggestions.** On a Signum service with suggested versions, a proposed change can wait for the feature's reviewer instead of changing the document. New `suggestion` commands: `create` (from an edited copy outside the synced folder; a copy inside it is refused, since every edit there is pushed as it is), `list` (one document, `--to-me` or `--mine`), `show`, `diff`, `update`, `withdraw`, `accept [--merge|--force]`, `reject` and `link` (after merging a suggestion with Claude, record the version that contains it). The `spec` skill says when to use them.
