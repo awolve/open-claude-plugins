@@ -52,10 +52,10 @@ Signum adds a small script to every HTML page it serves. It gives the page `wind
 ## Push and review
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype push <project>/<name> prototypes/<name> [--title "..."]
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype push <project>/<name> prototypes/<name> [--title "..."] [--description "..."]
 ```
 
-The first push creates the prototype with you as its owner and prints the review link. Send that link to the reviewers; they need access to the Signum project.
+The first push creates the prototype with you as its owner and prints the review link. Give it a `--description` on the first push: one or two sentences on what the prototype is for and what reviewers should look at. It shows on the prototype's page in Signum. A later push with `--description` replaces it; without one it stays. Send that link to the reviewers; they need access to the Signum project.
 
 Then the loop, until nothing is open:
 
@@ -64,6 +64,6 @@ Then the loop, until nothing is open:
 3. `prototype push` the next version.
 4. `prototype reply <project>/<name> <n> "<what changed, in which version>"` for each comment you handled.
 
-Leave resolving to the reviewer and approving to the owner. Commit the prototype folder in the repo like any other change, so the next person can change it.
+Leave resolving to the reviewer. Commit the prototype folder in the repo like any other change, so the next person can change it.
 
 `/awolve-signum:prototype` has the full command forms.
