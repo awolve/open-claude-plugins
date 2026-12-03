@@ -22,7 +22,7 @@ Usage:
                                        — Suggest a new version without changing the document (copy must be
                                          outside the synced folder); also: list, show, diff, update, withdraw,
                                          accept [--merge|--force], reject, link — `suggestion --help`
-    specs-cli.py prototype push <project>/<name> <folder> [--title "..."]
+    specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."]
                                        — Push a prototype folder as its next version; also: list <project>,
                                          comments <project>/<name> [--open], reply <project>/<name> <n> "<text>"
                                          — `prototype --help`
@@ -10018,7 +10018,7 @@ def _split_flags(args, value_flags):
 # ---------------------------------------------------------------------------
 
 PROTOTYPE_USAGE = """Usage:
-  specs-cli.py prototype push <project>/<name> <folder> [--title "..."]
+  specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."]
   specs-cli.py prototype list <project> [--json]
   specs-cli.py prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
   specs-cli.py prototype reply <project>/<name> <n> "<text>\""""
@@ -10101,7 +10101,7 @@ def prototype_check(folder, paths):
     return errors, warnings
 
 
-def _proto_multipart(folder, paths, title=None):
+def _proto_multipart(folder, paths, title=None, description=None):
     """(content_type, body) for a push: manifest, then one part f<i> per file in manifest order."""
     import mimetypes
     import uuid
@@ -10123,6 +10123,8 @@ def _proto_multipart(folder, paths, title=None):
     part("manifest", json.dumps(paths))
     if title:
         part("title", title)
+    if description:
+        part("description", description)
     for i, p in enumerate(paths):
         with open(os.path.join(folder, p), "rb") as f:
             data = f.read()
@@ -10148,7 +10150,7 @@ def _proto_post_multipart(url, headers, content_type, body):
         sys.exit(1)
 
 
-def prototype_push(ref, folder, title=None):
+def prototype_push(ref, folder, title=None, description=None):
     """Push a folder as the next version of a prototype (created on first push)."""
     project, name = _proto_ref(ref)
     if not os.path.isdir(folder):
@@ -10162,7 +10164,7 @@ def prototype_push(ref, folder, title=None):
     for w in warnings:
         print(f"Signum: warning — {w}", file=sys.stderr)
     headers, service_url, _ = _suggestion_service()
-    content_type, body = _proto_multipart(folder, paths, title)
+    content_type, body = _proto_multipart(folder, paths, title, description)
     status, text = _proto_post_multipart(f"{service_url}{_proto_base(project, name)}/versions", headers, content_type, body)
     try:
         payload = json.loads(text) if text.strip() else {}
@@ -10200,6 +10202,8 @@ def prototype_list(project, as_json=False):
     for p in rows:
         links = ", ".join(l.get("label") or l.get("entityId") for l in p.get("links") or [])
         print(f"{p['name']}  v{p.get('latestVersion')}  {p.get('status')}  {p.get('openComments', 0)} open  owner {p.get('owner')}  — {p.get('title')}")
+        if p.get("description"):
+            print(f"    {p['description']}")
         if links:
             print(f"    links: {links}")
 
@@ -10322,8 +10326,9 @@ def prototype_main(args):
 
     if sub == "push":
         title = opt("--title")
+        description = opt("--description")
         need(2)
-        prototype_push(rest[0], rest[1], title)
+        prototype_push(rest[0], rest[1], title, description)
     elif sub == "list":
         as_json = flag("--json")
         need(1)
