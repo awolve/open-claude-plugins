@@ -2768,8 +2768,15 @@ def _feature_line(item):
     if not ref:
         return None
     title = item.get("featureTitle")
-    status = item.get("featureStatus")
+    status = _item_feature_status(item)
     return f"{ref}{' ' + title if title else ''}{f' [{status}]' if status else ''}"
+
+
+def _item_feature_status(item):
+    """The linked feature's status as an item carries it: the shared
+    `featureState` when the service sends one, else the old `featureStatus`,
+    where blocked, planned and ready_for_testing read as in_progress."""
+    return item.get("featureState") or item.get("featureStatus")
 
 
 def validate_deployment_fields(fields):
@@ -4939,7 +4946,7 @@ def _print_epic_group(items, sub_items, indent):
     pad = " " * indent
     for rows in by_feature.values():
         n = len(rows) + sum(len(sub_items.get(r.get("id"), [])) for r in rows)
-        status = rows[0].get("featureStatus")
+        status = _item_feature_status(rows[0])
         status_part = f" · {status}" if status else ""
         print(f"  {pad}{_feature_group_label(rows[0])}  feature{status_part} · {_count(n, 'item')}")
         for r in rows:

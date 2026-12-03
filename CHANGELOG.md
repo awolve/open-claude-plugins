@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.73.1 — 2026-12-03 — Björn Allvin
+
+- **Items show their feature's real status.** `view-backlog`'s feature line and the feature groups in the backlog tree printed the old `featureStatus`, where a feature in `blocked`, `planned` or `ready_for_testing` reads as `in_progress`. They now print the shared `featureState` when the service sends it, and the old value otherwise.
+
 ## 0.73.0 — 2026-12-03 — Björn Allvin
 
 - **`feature-snapshot` shows the real status.** Like `list-features` in 0.72.0: a feature set to `blocked`, `planned` or `ready_for_testing` printed as `in_progress`, because the snapshot carries only the old status. The printed form now asks the service for the shared `state` and shows that, falling back to the old status on an older service. `--json` is unchanged, so pollers that compare the old values keep working.

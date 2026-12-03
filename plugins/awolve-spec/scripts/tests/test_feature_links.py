@@ -64,6 +64,12 @@ class FeatureRefTest(unittest.TestCase):
                 "featureStatus": "in_progress", "projectId": "signum", "status": "idea"}
         self.assertEqual(specs_cli._feature_line(item), "#46 Links [in_progress]")
 
+    def test_view_line_prefers_the_shared_feature_state(self):
+        # The old featureStatus shows ready_for_testing as in_progress.
+        item = {"featureId": "signum/046-links", "featureNumber": 46, "featureTitle": "Links",
+                "featureStatus": "in_progress", "featureState": "ready_for_testing", "projectId": "signum"}
+        self.assertEqual(specs_cli._feature_line(item), "#46 Links [ready_for_testing]")
+
 
 class StageSummaryTest(unittest.TestCase):
     def test_no_items_is_nothing(self):
