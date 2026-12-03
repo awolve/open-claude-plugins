@@ -22,6 +22,10 @@ Usage:
                                        — Suggest a new version without changing the document (copy must be
                                          outside the synced folder); also: list, show, diff, update, withdraw,
                                          accept [--merge|--force], reject, link — `suggestion --help`
+    specs-cli.py prototype push <project>/<name> <folder> [--title "..."]
+                                       — Push a prototype folder as its next version; also: list <project>,
+                                         comments <project>/<name> [--open], reply <project>/<name> <n> "<text>"
+                                         — `prototype --help`
     specs-cli.py cleanup-synced-tree [--dry-run] [--include-venv]
                                        — Purge legacy in-tree sync/build artifacts (.remote, conflict copies,
                                          .specs-trash/, and with --include-venv, _gen/.venv/)
@@ -241,6 +245,7 @@ Usage:
 """
 
 import hashlib
+import io
 import json
 import base64
 import binascii
@@ -10002,6 +10007,341 @@ def _split_flags(args, value_flags):
     return positional, vals, bare
 
 
+# ---------------------------------------------------------------------------
+# Prototypes (Signum spec 066)
+#
+# A prototype is a small working app with fake data, built in a code repo
+# (by convention under prototypes/<name>/) and pushed to Signum as immutable
+# versions. Reviewers open it in Signum and comment on a screen and a spot;
+# these commands push versions, read the open comments with their screenshots,
+# and reply to them.
+# ---------------------------------------------------------------------------
+
+PROTOTYPE_USAGE = """Usage:
+  specs-cli.py prototype push <project>/<name> <folder> [--title "..."]
+  specs-cli.py prototype list <project> [--json]
+  specs-cli.py prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
+  specs-cli.py prototype reply <project>/<name> <n> "<text>\""""
+
+PROTOTYPE_MAX_BYTES = 10 * 1024 * 1024
+PROTOTYPE_MAX_FILES = 200
+PROTOTYPE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+_PROTO_HTML_IMAGE = re.compile(
+    r"""<(?:img|source|image|video|input)\b[^>]*?\s(?:src|srcset|href|xlink:href|poster)\s*=\s*["']?\s*((?:https?:)?//[^"'\s>,]+)""",
+    re.IGNORECASE,
+)
+_PROTO_CSS_URL = re.compile(r"""url\(\s*["']?\s*((?:https?:)?//[^"')\s]+)""", re.IGNORECASE)
+
+
+def _proto_ref(ref):
+    """`<project>/<name>` → (project, name), or exit."""
+    if not ref or "/" not in ref:
+        print(f"Signum: expected <project>/<name>, got {ref!r}", file=sys.stderr)
+        sys.exit(1)
+    project, name = ref.split("/", 1)
+    if not project or not PROTOTYPE_NAME_RE.match(name):
+        print(f"Signum: the prototype name must be a slug (lowercase letters, digits, dashes): {name!r}", file=sys.stderr)
+        sys.exit(1)
+    return project, name
+
+
+def _proto_base(project, name=None):
+    q = urllib.parse.quote
+    return f"/api/prototypes/{q(project, safe='')}" + (f"/{q(name, safe='')}" if name else "")
+
+
+def prototype_walk(folder):
+    """The files of a prototype folder as sorted relative paths. Hidden files and folders are left out."""
+    out = []
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "node_modules")
+        for f in sorted(files):
+            if f.startswith("."):
+                continue
+            full = os.path.join(root, f)
+            if os.path.isfile(full):
+                out.append(os.path.relpath(full, folder).replace(os.sep, "/"))
+    return sorted(out)
+
+
+def prototype_check(folder, paths):
+    """(errors, warnings) for a folder before upload — the same rules the service applies."""
+    errors, warnings = [], []
+    sizes = {p: os.path.getsize(os.path.join(folder, p)) for p in paths}
+    if "index.html" not in sizes:
+        errors.append("The folder has no index.html at its top level")
+    if len(paths) > PROTOTYPE_MAX_FILES:
+        errors.append(f"The folder holds {len(paths)} files; the limit is {PROTOTYPE_MAX_FILES}")
+    total = sum(sizes.values())
+    if total > PROTOTYPE_MAX_BYTES:
+        errors.append(f"The folder is {total / 1048576:.1f} MB; the limit is {PROTOTYPE_MAX_BYTES / 1048576:.1f} MB")
+    for p in paths:
+        if p.startswith("_signum/"):
+            errors.append(f"{p}: the folder _signum/ is reserved for Signum")
+    hits = []
+    for p in paths:
+        low = p.lower()
+        if not re.search(r"\.(html?|css|svg)$", low):
+            continue
+        try:
+            with open(os.path.join(folder, p), "r", encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        found = []
+        if re.search(r"\.(html?|svg)$", low):
+            found += _PROTO_HTML_IMAGE.findall(text)
+        if re.search(r"\.(html?|css)$", low):
+            found += _PROTO_CSS_URL.findall(text)
+        for url in dict.fromkeys(found):
+            hits.append(f"{p}: {url}")
+    if hits:
+        more = f"\n  … and {len(hits) - 10} more" if len(hits) > 10 else ""
+        warnings.append("Images on another site may not appear in screenshots:\n  " + "\n  ".join(hits[:10]) + more)
+    return errors, warnings
+
+
+def _proto_multipart(folder, paths, title=None):
+    """(content_type, body) for a push: manifest, then one part f<i> per file in manifest order."""
+    import mimetypes
+    import uuid
+    boundary = f"----signum-proto-{uuid.uuid4().hex}"
+    out = io.BytesIO()
+
+    def part(name, value, filename=None, ctype=None):
+        out.write(f"--{boundary}\r\n".encode())
+        disp = f'Content-Disposition: form-data; name="{name}"'
+        if filename is not None:
+            disp += f'; filename="{filename}"'
+        out.write(disp.encode() + b"\r\n")
+        if ctype:
+            out.write(f"Content-Type: {ctype}\r\n".encode())
+        out.write(b"\r\n")
+        out.write(value if isinstance(value, bytes) else value.encode("utf-8"))
+        out.write(b"\r\n")
+
+    part("manifest", json.dumps(paths))
+    if title:
+        part("title", title)
+    for i, p in enumerate(paths):
+        with open(os.path.join(folder, p), "rb") as f:
+            data = f.read()
+        ctype = mimetypes.guess_type(p)[0] or "application/octet-stream"
+        part(f"f{i}", data, filename=os.path.basename(p).replace('"', "_"), ctype=ctype)
+    out.write(f"--{boundary}--\r\n".encode())
+    return f"multipart/form-data; boundary={boundary}", out.getvalue()
+
+
+def _proto_post_multipart(url, headers, content_type, body):
+    """(status, text) for a multipart POST. Exits on a network error."""
+    h = with_client_header(headers)
+    h["Content-Type"] = content_type
+    h["Content-Length"] = str(len(body))
+    req = urllib.request.Request(url, data=body, headers=h, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            return resp.status, resp.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, (e.read().decode("utf-8", errors="replace") if e.fp else "")
+    except urllib.error.URLError as e:
+        print(f"Signum: push failed — {e.reason}", file=sys.stderr)
+        sys.exit(1)
+
+
+def prototype_push(ref, folder, title=None):
+    """Push a folder as the next version of a prototype (created on first push)."""
+    project, name = _proto_ref(ref)
+    if not os.path.isdir(folder):
+        print(f"Signum: not a folder: {folder}", file=sys.stderr)
+        sys.exit(1)
+    paths = prototype_walk(folder)
+    errors, warnings = prototype_check(folder, paths)
+    if errors:
+        print("Signum: push refused:\n  " + "\n  ".join(errors), file=sys.stderr)
+        sys.exit(1)
+    for w in warnings:
+        print(f"Signum: warning — {w}", file=sys.stderr)
+    headers, service_url, _ = _suggestion_service()
+    content_type, body = _proto_multipart(folder, paths, title)
+    status, text = _proto_post_multipart(f"{service_url}{_proto_base(project, name)}/versions", headers, content_type, body)
+    try:
+        payload = json.loads(text) if text.strip() else {}
+    except json.JSONDecodeError:
+        payload = {}
+    if status == 401:
+        print("Signum: authentication expired — run /awolve-signum:login", file=sys.stderr)
+        sys.exit(1)
+    if status != 201:
+        detail = payload.get("errors") or [payload.get("error") or text[:300]]
+        print(f"Signum: push failed (HTTP {status}):\n  " + "\n  ".join(str(d) for d in detail), file=sys.stderr)
+        sys.exit(1)
+    for w in payload.get("warnings") or []:
+        if w not in warnings:
+            print(f"Signum: warning — {w}", file=sys.stderr)
+    v = payload.get("version") or {}
+    verb = "created" if payload.get("created") else "pushed"
+    print(f"Signum: {verb} {project}/{name} v{v.get('number')} ({v.get('fileCount')} files, {v.get('sizeBytes', 0) / 1024:.0f} KB)")
+    if payload.get("reviewPath"):
+        print(f"Review: {service_url}{payload['reviewPath']}")
+
+
+def prototype_list(project, as_json=False):
+    headers, service_url, _ = _suggestion_service()
+    status, payload, body = _suggestion_call(f"{service_url}{_proto_base(project)}", headers, "prototype list")
+    if status != 200:
+        _suggestion_fail("prototype list", status, payload, body)
+    rows = payload.get("prototypes") or []
+    if as_json:
+        print(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        print(f"No prototypes in {project}.")
+        return
+    for p in rows:
+        links = ", ".join(l.get("label") or l.get("entityId") for l in p.get("links") or [])
+        print(f"{p['name']}  v{p.get('latestVersion')}  {p.get('status')}  {p.get('openComments', 0)} open  owner {p.get('owner')}  — {p.get('title')}")
+        if links:
+            print(f"    links: {links}")
+
+
+def _proto_comments(headers, service_url, project, name):
+    status, payload, body = _suggestion_call(f"{service_url}{_proto_base(project, name)}/comments", headers, "prototype comments")
+    if status != 200:
+        _suggestion_fail("prototype comments", status, payload, body)
+    return payload.get("comments") or []
+
+
+def _proto_download(headers, url, target):
+    """Save a screenshot; True when written."""
+    req = urllib.request.Request(url, headers=with_client_header(headers), method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = resp.read()
+    except (urllib.error.HTTPError, urllib.error.URLError):
+        return False
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "wb") as f:
+        f.write(data)
+    return True
+
+
+def _spot(c):
+    if c.get("spotX") is None or c.get("spotY") is None:
+        return "whole screen"
+    return f"{round(c['spotX'] * 100)}%, {round(c['spotY'] * 100)}%"
+
+
+def prototype_comments(ref, open_only=False, as_json=False, screenshots=True):
+    """Comments with screen, version, spot, author and text; screenshots saved under .signum/proto/<name>/."""
+    project, name = _proto_ref(ref)
+    headers, service_url, _ = _suggestion_service()
+    comments = [c for c in _proto_comments(headers, service_url, project, name) if not c.get("parentId")]
+    if open_only:
+        comments = [c for c in comments if not c.get("resolved")]
+    comments.sort(key=lambda c: c.get("number") or 0)
+    out_dir = os.path.join(".signum", "proto", name)
+    for c in comments:
+        c["screenshotFile"] = None
+        if screenshots and c.get("hasScreenshot"):
+            target = os.path.join(out_dir, f"c{c['number']}.png")
+            url = f"{service_url}{_proto_base(project, name)}/comments/{urllib.parse.quote(c['id'], safe='')}/screenshot"
+            if _proto_download(headers, url, target):
+                c["screenshotFile"] = target
+    if as_json:
+        print(json.dumps(comments, indent=2))
+        return
+    if not comments:
+        print(f"No {'open ' if open_only else ''}comments on {project}/{name}.")
+        return
+    for c in comments:
+        screen = c.get("screenLabel") or c.get("screen") or "main"
+        state = "resolved" if c.get("resolved") else "open"
+        print(f"#{c['number']}  [{state}]  screen {screen}  v{c.get('version')}  spot {_spot(c)}  — {c.get('author')}")
+        for line in (c.get("body") or "").splitlines() or [""]:
+            print(f"    {line}")
+        for r in c.get("replies") or []:
+            print(f"    ↳ {r.get('author')}: {(r.get('body') or '').strip()}")
+        if c.get("screenshotFile"):
+            print(f"    screenshot: {c['screenshotFile']}")
+        elif c.get("hasScreenshot"):
+            print("    screenshot: could not be downloaded")
+        else:
+            print("    screenshot: none")
+
+
+def prototype_reply(ref, number, text):
+    """Reply to comment #n as the person running the session."""
+    project, name = _proto_ref(ref)
+    try:
+        n = int(str(number).lstrip("#"))
+    except ValueError:
+        print(f"Signum: comment number expected, got {number!r}", file=sys.stderr)
+        sys.exit(1)
+    if not text or not text.strip():
+        print("Signum: the reply is empty", file=sys.stderr)
+        sys.exit(1)
+    headers, service_url, _ = _suggestion_service()
+    target = next((c for c in _proto_comments(headers, service_url, project, name) if c.get("number") == n and not c.get("parentId")), None)
+    if not target:
+        print(f"Signum: no comment #{n} on {project}/{name}", file=sys.stderr)
+        sys.exit(1)
+    status, payload, body = _suggestion_call(
+        f"{service_url}{_proto_base(project, name)}/comments", headers, "reply", method="POST",
+        data={"parentId": target["id"], "body": text})
+    if status not in (200, 201):
+        _suggestion_fail("reply", status, payload, body)
+    print(f"Signum: replied to #{n} on {project}/{name}")
+
+
+def prototype_main(args):
+    """`specs-cli.py prototype <sub> ...` — args start after 'prototype'."""
+    if not args or args[0] in ("-h", "--help"):
+        print(PROTOTYPE_USAGE)
+        return
+    sub, rest = args[0], list(args[1:])
+
+    def opt(flag_name):
+        if flag_name in rest:
+            i = rest.index(flag_name)
+            if i + 1 < len(rest):
+                val = rest[i + 1]
+                del rest[i:i + 2]
+                return val
+        return None
+
+    def flag(flag_name):
+        if flag_name in rest:
+            rest.remove(flag_name)
+            return True
+        return False
+
+    def need(n):
+        if len(rest) < n:
+            print(PROTOTYPE_USAGE, file=sys.stderr)
+            sys.exit(1)
+
+    if sub == "push":
+        title = opt("--title")
+        need(2)
+        prototype_push(rest[0], rest[1], title)
+    elif sub == "list":
+        as_json = flag("--json")
+        need(1)
+        prototype_list(rest[0], as_json=as_json)
+    elif sub == "comments":
+        open_only = flag("--open")
+        as_json = flag("--json")
+        no_shots = flag("--no-screenshots")
+        need(1)
+        prototype_comments(rest[0], open_only=open_only, as_json=as_json, screenshots=not no_shots)
+    elif sub == "reply":
+        need(3)
+        prototype_reply(rest[0], rest[1], " ".join(rest[2:]))
+    else:
+        print(PROTOTYPE_USAGE, file=sys.stderr)
+        sys.exit(1)
+
+
 def main():
     args = sys.argv[1:]
 
@@ -11082,6 +11422,8 @@ def main():
         feature_snapshot(args[1], args[2], as_json="--json" in args)
     elif cmd == "suggestion":
         suggestion_main(args[1:])
+    elif cmd == "prototype":
+        prototype_main(args[1:])
     elif cmd == "comments":
         if len(args) < 2:
             print("Usage: specs-cli.py comments <file-path> [--json]", file=sys.stderr)

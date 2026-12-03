@@ -115,6 +115,12 @@ Run `/awolve-signum:help` for the full list, or see below:
 | `/awolve-signum:tags` | List a project's tags and how many items and features use each |
 | `/awolve-signum:tag-create` | Create a tag (warns when a similar one exists) |
 
+### Prototypes
+
+| Command | Description |
+|---------|-------------|
+| `/awolve-signum:prototype` | Push a prototype folder as a new version (`push`), list a project's prototypes (`list`), read open review comments with their screenshots (`comments --open`), and reply (`reply`) |
+
 ### Feedback users
 
 | Command | Description |

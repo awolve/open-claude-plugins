@@ -119,6 +119,11 @@ Print the following command reference. Do NOT run any scripts — just display t
 | `/awolve-signum:download-attachment` | Download an attachment by id |
 | `/awolve-signum:delete-attachment` | Delete an attachment by id |
 
+### Prototypes
+| Command | Description |
+|---------|-------------|
+| `/awolve-signum:prototype` | Push a prototype folder as a new version; list prototypes; read open review comments with screenshots; reply |
+
 ### Activity
 | Command | Description |
 |---------|-------------|
