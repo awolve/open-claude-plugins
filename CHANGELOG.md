@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.73.0 — 2026-12-03 — Björn Allvin
+
+- **`feature-snapshot` shows the real status.** Like `list-features` in 0.72.0: a feature set to `blocked`, `planned` or `ready_for_testing` printed as `in_progress`, because the snapshot carries only the old status. The printed form now asks the service for the shared `state` and shows that, falling back to the old status on an older service. `--json` is unchanged, so pollers that compare the old values keep working.
+
 ## 0.72.0 — 2026-12-02 — Björn Allvin
 
 - **`list-features` shows the real status.** On a Signum service with shared statuses, a feature set to `blocked`, `planned` or `ready_for_testing` was listed as `in_progress`: the command printed the old `status` field, where those three read as `in_progress`. It now prints the shared `state` when the service sends one, with markers `!` blocked, `-` planned and `t` ready for testing. So `set-status <feature> blocked` no longer looks as if it did nothing. Older services are unchanged.

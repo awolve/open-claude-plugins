@@ -7842,6 +7842,27 @@ def list_docs(project_id, feature_name):
         print(f"  {filename:40s}  v{version}  {doc_status}")
 
 
+def _feature_shared_state(headers, service_url, encoded_id):
+    """The feature's shared `state` from the lookup route, or None.
+
+    The snapshot route sends only the old status, where `blocked`, `planned`
+    and `ready_for_testing` all read as `in_progress`, so the printed
+    snapshot named a status the portal did not show. None on an older
+    service or any failure: the caller falls back to the old status.
+    """
+    try:
+        status_code, body = api_request(
+            f"{service_url}/api/features/lookup?id={encoded_id}",
+            headers=headers,
+        )
+        if status_code != 200:
+            return None
+        state = json.loads(body).get("state")
+        return state if isinstance(state, str) and state else None
+    except (ConnectionError, json.JSONDecodeError, AttributeError, TypeError):
+        return None
+
+
 def feature_snapshot(project_id, feature_name, as_json=False):
     """One-call feature snapshot: feature status, per-doc status, unresolved comment counts.
 
@@ -7849,6 +7870,10 @@ def feature_snapshot(project_id, feature_name, as_json=False):
     (e.g. a watcher deriving gate state from doc statuses), so exit
     behavior is strict: auth failure, unknown feature, and transport
     errors are all distinguishable on stderr with non-zero exit.
+
+    `--json` prints the snapshot as the service sent it, old status values
+    included, for those pollers. The printed form shows the feature's shared
+    state, as the portal and `list-features` do.
     """
     cfg = config.read_config()
     if not cfg:
@@ -7891,7 +7916,8 @@ def feature_snapshot(project_id, feature_name, as_json=False):
         print(json.dumps(snapshot, indent=2))
         return
 
-    print(f"Signum: {snapshot.get('project')}/{snapshot.get('feature')} — {snapshot.get('featureStatus')}")
+    shown = _feature_shared_state(headers, service_url, encoded_id) or snapshot.get("featureStatus")
+    print(f"Signum: {snapshot.get('project')}/{snapshot.get('feature')} — {shown}")
     docs = snapshot.get("docs", [])
     if not docs:
         print("  (no documents)")
