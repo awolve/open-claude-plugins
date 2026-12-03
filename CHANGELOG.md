@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.78.0 — 2026-12-03 — Björn Allvin
+
+- **`prototype describe <project>/<name> "<text>" [--title "..."]`** sets a prototype's description or title without pushing a new version. `""` clears the description.
+
 ## 0.77.0 — 2026-12-03 — Björn Allvin
 
 - **`prototype push --description "..."`** sets what the prototype is for, shown on its page in Signum. A push without it keeps the old one; `prototype list` prints it. The `prototype` skill asks for one on the first push.

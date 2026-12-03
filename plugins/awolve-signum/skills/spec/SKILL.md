@@ -159,6 +159,7 @@ Full subcommand surface:
 | `comments <file-path>` / `comment <file-path> <body> [--inline --anchor <text>]` | Read / add comments |
 | `resolve-comment <comment-id>` | Resolve a comment |
 | `prototype push <project>/<name> <folder> [--title T] [--description T]` / `prototype list <project>` | Push a prototype folder as its next version / list a project's prototypes |
+| `prototype describe <project>/<name> "<text>" [--title T]` | Set a prototype's description (`""` clears it) or title without a new version |
 | `prototype comments <project>/<name> [--open]` / `prototype reply <project>/<name> <n> "<text>"` | Review comments with screenshots saved locally / reply to one |
 | `suggestion create <spec-file> <copy> [--note "..."]` | Suggest the copy's text as the next version, without changing the document. The copy must be outside the synced folder. |
 | `suggestion list <spec-file> [--all]` / `suggestion list --to-me\|--mine` | Open suggestions on a document (`--all` adds decided ones), the ones waiting for you to review, or your own |

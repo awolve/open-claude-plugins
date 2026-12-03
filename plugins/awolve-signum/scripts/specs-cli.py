@@ -24,7 +24,8 @@ Usage:
                                          accept [--merge|--force], reject, link — `suggestion --help`
     specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."]
                                        — Push a prototype folder as its next version; also: list <project>,
-                                         comments <project>/<name> [--open], reply <project>/<name> <n> "<text>"
+                                         comments <project>/<name> [--open], reply <project>/<name> <n> "<text>",
+                                         describe <project>/<name> "<text>" [--title "..."]
                                          — `prototype --help`
     specs-cli.py cleanup-synced-tree [--dry-run] [--include-venv]
                                        — Purge legacy in-tree sync/build artifacts (.remote, conflict copies,
@@ -10021,7 +10022,9 @@ PROTOTYPE_USAGE = """Usage:
   specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."]
   specs-cli.py prototype list <project> [--json]
   specs-cli.py prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
-  specs-cli.py prototype reply <project>/<name> <n> "<text>\""""
+  specs-cli.py prototype reply <project>/<name> <n> "<text>"
+  specs-cli.py prototype describe <project>/<name> "<description>" [--title "..."]
+      (an empty "" clears the description; no new version is pushed)"""
 
 PROTOTYPE_MAX_BYTES = 10 * 1024 * 1024
 PROTOTYPE_MAX_FILES = 200
@@ -10297,6 +10300,31 @@ def prototype_reply(ref, number, text):
     print(f"Signum: replied to #{n} on {project}/{name}")
 
 
+def prototype_describe(ref, description=None, title=None):
+    """Set the description (empty clears it) and/or the title, without a new version."""
+    project, name = _proto_ref(ref)
+    data = {}
+    if description is not None:
+        data["description"] = description.strip() or None
+    if title is not None:
+        if not title.strip():
+            print("Signum: the title is empty", file=sys.stderr)
+            sys.exit(1)
+        data["title"] = title.strip()
+    if not data:
+        print(PROTOTYPE_USAGE, file=sys.stderr)
+        sys.exit(1)
+    headers, service_url, _ = _suggestion_service()
+    status, payload, body = _suggestion_call(
+        f"{service_url}{_proto_base(project, name)}", headers, "prototype describe", method="PATCH", data=data)
+    if status != 200:
+        _suggestion_fail("prototype describe", status, payload, body)
+    what = " and ".join(k for k in ("title", "description") if k in data)
+    print(f"Signum: updated the {what} of {project}/{name}")
+    if "description" in data:
+        print(f"    {payload.get('description') or '(no description)'}")
+
+
 def prototype_main(args):
     """`specs-cli.py prototype <sub> ...` — args start after 'prototype'."""
     if not args or args[0] in ("-h", "--help"):
@@ -10342,6 +10370,10 @@ def prototype_main(args):
     elif sub == "reply":
         need(3)
         prototype_reply(rest[0], rest[1], " ".join(rest[2:]))
+    elif sub == "describe":
+        title = opt("--title")
+        need(1)
+        prototype_describe(rest[0], " ".join(rest[1:]) if len(rest) > 1 else None, title)
     else:
         print(PROTOTYPE_USAGE, file=sys.stderr)
         sys.exit(1)

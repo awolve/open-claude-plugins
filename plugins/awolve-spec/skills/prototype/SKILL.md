@@ -55,7 +55,7 @@ Signum adds a small script to every HTML page it serves. It gives the page `wind
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype push <project>/<name> prototypes/<name> [--title "..."] [--description "..."]
 ```
 
-The first push creates the prototype with you as its owner and prints the review link. Give it a `--description` on the first push: one or two sentences on what the prototype is for and what reviewers should look at. It shows on the prototype's page in Signum. A later push with `--description` replaces it; without one it stays. Send that link to the reviewers; they need access to the Signum project.
+The first push creates the prototype with you as its owner and prints the review link. Give it a `--description` on the first push: one or two sentences on what the prototype is for and what reviewers should look at. It shows on the prototype's page in Signum. A later push with `--description` replaces it; without one it stays. To change it without a new version: `prototype describe <project>/<name> "<text>"`. Send that link to the reviewers; they need access to the Signum project.
 
 Then the loop, until nothing is open:
 

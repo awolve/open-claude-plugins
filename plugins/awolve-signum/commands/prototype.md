@@ -1,6 +1,6 @@
 ---
 description: Push a prototype folder to Signum as a new version, list a project's prototypes, read open review comments with their screenshots, and reply
-argument-hint: push <project>/<name> <folder> [--title "..."] [--description "..."] | list <project> | comments <project>/<name> [--open] | reply <project>/<name> <n> "<text>"
+argument-hint: push <project>/<name> <folder> [--title "..."] [--description "..."] | list <project> | comments <project>/<name> [--open] | reply <project>/<name> <n> "<text>" | describe <project>/<name> "<text>" [--title "..."]
 ---
 
 # /awolve-signum:prototype
@@ -16,12 +16,14 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype push <project>/<nam
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype list <project> [--json]
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype reply <project>/<name> <n> "<text>"
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype describe <project>/<name> "<description>" [--title "..."]
 ```
 
 - **push:** sends every file in the folder (hidden files and `node_modules/` are left out) as the next version, v1 on the first push, which also creates the prototype with you as its owner. Refused before upload when the folder has no `index.html`, is over 10 MB, or holds more than 200 files; the message names the rule. A warning lists images loaded from another site: they may show as grey boxes in reviewers' screenshots, so prefer copying them into the folder. Prints the version and the review link. `--description` sets what the prototype is for, shown on its page; without it the description stays as it was. Pushing needs the developer or admin role on the project, or being the prototype's owner.
 - **list:** name, latest version, status (`draft`, `in_review`), open comment count, owner, description, and linked features and items.
 - **comments:** every top-level comment with its number, screen, version, spot (as a share of the width and height, or "whole screen"), author, text and replies. `--open` keeps the unresolved ones. Screenshots are saved to `.signum/proto/<name>/c<n>.png` under the current folder and their paths printed, so you can open them with the Read tool. `--json` prints the comments as the service returns them, plus `screenshotFile`.
 - **reply:** adds a reply to comment `#n` as you.
+- **describe:** sets the description, and with `--title` the title, without pushing a new version. `""` clears the description. Same rights as push.
 
 ## The review loop
 
