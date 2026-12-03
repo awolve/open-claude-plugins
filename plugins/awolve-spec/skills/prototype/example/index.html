@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example prototype: tasks</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; font-family: system-ui, sans-serif; background: #f5f6f8; color: #1d2433; }
+  header { background: #2b3a67; color: #fff; padding: 14px 24px; font-weight: 700; }
+  main { flex: 1; max-width: 720px; width: 100%; margin: 24px auto; padding: 0 24px; box-sizing: border-box; }
+  footer { background: #1d2433; color: #c9cfdb; font-size: 12px; padding: 12px 24px; }
+  .row { background: #fff; border: 1px solid #e1e4ea; border-radius: 8px; padding: 12px 16px; margin-bottom: 8px; cursor: pointer; }
+  .row.done { color: #8a93a6; text-decoration: line-through; }
+  .back { color: #2b3a67; cursor: pointer; }
+  button { background: #2b3a67; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>Tasks</header>
+<main id="app"></main>
+<footer>Prototype · made-up data</footer>
+<script>
+  // Saved state, keyed by prototype and version: every prototype shares one site.
+  const KEY = "example-tasks-v" + (window.Signum ? Signum.version : "local");
+  const seed = [
+    { id: "t1", title: "Call the supplier", done: false },
+    { id: "t2", title: "Send the weekly report", done: false },
+    { id: "t3", title: "Book the meeting room", done: true },
+  ];
+  let tasks = JSON.parse(localStorage.getItem(KEY) || "null") || seed;
+  const save = () => localStorage.setItem(KEY, JSON.stringify(tasks));
+  let current = "t1";
+
+  function show(screen, id) {
+    const app = document.getElementById("app");
+    if (screen === "detail") {
+      current = id || current;
+      const t = tasks.find(x => x.id === current);
+      // One screen id for every task; the label says which one.
+      window.Signum?.screen("detail", "Task: " + t.title);
+      app.innerHTML = `<p class="back" data-list>← All tasks</p><h2>${t.title}</h2>
+        <button data-toggle="${t.id}">${t.done ? "Mark as open" : "Mark as done"}</button>`;
+    } else {
+      window.Signum?.screen("list", "All tasks");
+      app.innerHTML = "<h2>All tasks</h2>" + tasks.map(t =>
+        `<div class="row ${t.done ? "done" : ""}" data-task="${t.id}">${t.title}</div>`).join("");
+    }
+  }
+
+  document.addEventListener("click", e => {
+    const el = e.target.closest("[data-task],[data-list],[data-toggle]");
+    if (!el) return;
+    if (el.dataset.task) show("detail", el.dataset.task);
+    else if (el.dataset.toggle) { const t = tasks.find(x => x.id === el.dataset.toggle); t.done = !t.done; save(); show("detail"); }
+    else show("list");
+  });
+
+  // A reviewer clicked a comment: go to that screen.
+  window.Signum?.onGoto(screen => show(screen));
+  show("list");
+</script>
+</body>
+</html>

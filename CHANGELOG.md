@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.76.0 — 2026-12-03 — Björn Allvin
+
+- **New `prototype` skill: how to build one.** Where it lives, plain files with relative paths, screens in memory or the hash, everything inside the folder so screenshots work, made-up data that looks made up, `Signum.screen` ids per screen (not per record), guarding `window.Signum` so the file also opens locally, `localStorage` keyed by name and version (every prototype shares one site), a check before the first push, then push and the review loop. `example/index.html` is a two-screen prototype that does all of it. The `spec` skill and `/awolve-signum:prototype` point to it.
+
 ## 0.75.1 — 2026-12-03 — Björn Allvin
 
 - **The `spec` skill knows prototypes.** A Prototypes section says when a prototype beats a mockup, where it lives, how it reports its screen, and the comments → fix → push → reply loop; the CLI reference lists the `prototype` subcommands.

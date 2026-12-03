@@ -75,7 +75,7 @@ A prototype is a small working app with fake data that people click through and 
 - **It lives in the project's code repo**, by convention under `prototypes/<name>/` with `index.html` at the top, never in the synced specs folder. Signum stores each push as a numbered version that never changes.
 - **Report the screen.** Call `Signum.screen("<id>", "<label>")` on every screen change and register `Signum.onGoto(...)`, so comments land on the right screen and a click on a comment jumps there.
 - **The loop:** `prototype comments <project>/<name> --open`, read each screenshot, fix the folder, `prototype push`, then `prototype reply` to each comment you handled with what changed and in which version. Leave resolving and approving to the reviewer and the owner.
-- `/awolve-signum:prototype` has the full command forms, the push limits (10 MB, 200 files, `index.html` required) and the image warning.
+- The `prototype` skill covers building one: relative paths, saved state keyed by version, screen ids, what breaks screenshots, and checking it before the first push. `/awolve-signum:prototype` has the full command forms, the push limits (10 MB, 200 files, `index.html` required) and the image warning.
 
 ### Commands — sync and management
 

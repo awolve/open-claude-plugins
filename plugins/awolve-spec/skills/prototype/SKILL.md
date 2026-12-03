@@ -1,0 +1,69 @@
+---
+name: awolve-spec:prototype
+description: Build a click-through prototype for Signum — a small working app with made-up data, several screens and state — that reviewers open, click through and comment on, then push it as a version and work through the comments. Use when the user asks for a prototype, a clickable demo, a click-through of a flow, or "something people can try" before a feature is built, or wants to fix a prototype after review.
+---
+
+# Prototypes in Signum
+
+A prototype is a small working app with made-up data: several screens, state that changes, and buttons that do something. Reviewers open it in Signum at full size, click through it, and pin comments to a screen and a spot. Each comment keeps the version it was made on and a screenshot of what the reviewer saw. Versions never change once pushed; a fix is a new push.
+
+Choose a prototype over a mockup when the review is about flow and state across screens: what happens after a click, what a list looks like once an item is handled. For one static screen, a mockup (the `mockup` skill) is quicker and easier to comment on.
+
+`example/index.html` beside this file is a complete two-screen prototype that does everything below.
+
+## Where it lives
+
+- In the project's code repo, under `prototypes/<name>/`, with `index.html` at the top of the folder. Never in the synced specs folder.
+- `<name>`: lower case letters, digits and `-`. It is the prototype's name in Signum too (`<project>/<name>`).
+- If the repo maps folders to owners or projects, add `prototypes/` there. Prototypes are not built or deployed with the app; check that no pipeline triggers on `prototypes/`.
+
+## Build it
+
+- **Plain HTML, CSS and JavaScript.** One `index.html` with inline `<style>` and `<script>` is the default. Several files are fine; so is a framework, as long as you push the built output (the folder with `index.html`), not the source.
+- **Relative paths only** (`app.js`, `img/logo.png`). The prototype is served under a path that holds an access token, so `/app.js` breaks.
+- **Screens in memory or in the hash** (`#alerts`), never with `history.pushState` to a real path. A reload of an unknown path is a 404.
+- **Everything in the folder.** Copy images, fonts and icons into it, or inline them. Images from another site may show as grey boxes in reviewers' screenshots, and `push` warns about them. A script from a CDN runs, but the prototype then depends on that site.
+- **Made-up data that looks made up.** Invented names, numbers and dates, nothing copied from a real system. Say it somewhere visible, for example in the footer.
+- **The product's look.** Use the client's or product's colours, fonts and words when they are known; a prototype is judged as the thing it pretends to be. Write the UI in the language its users read.
+- **Limits:** 10 MB and 200 files per push. Hidden files and `node_modules/` are left out.
+
+## Tell Signum which screen is showing
+
+Signum adds a small script to every HTML page it serves. It gives the page `window.Signum`:
+
+| Call | What it does |
+|---|---|
+| `Signum.screen("<id>", "<label>")` | Call on every screen change. Comments land on that screen; the label is what reviewers see. |
+| `Signum.onGoto(id => …)` | Called when a reviewer clicks a comment or "Open in prototype": show that screen. |
+| `Signum.version` | The version number being viewed. |
+
+- One id per screen that matters, not per record: all alert details are `detail`, labelled with the alert. A screen id that never changes groups the comments a reviewer expects to see together.
+- A prototype that never calls `Signum.screen` gets one screen, `main`, and every comment lands there.
+- Opened locally, `window.Signum` does not exist. Guard every call (`window.Signum?.screen(...)`) so the file also works straight from disk.
+- **Saved state:** every prototype is served from the same site, so `localStorage` is shared between prototypes and versions. Key it by name and version (`"<name>-v" + Signum.version`), or a reviewer of v3 starts with v2's leftovers.
+- A screen should look right in a screenshot: give `body` a background colour, and avoid content that only shows on hover.
+
+## Check before pushing
+
+1. Open `index.html` locally (or serve the folder with any static server) and click every screen.
+2. Every screen change calls `Signum.screen`, and `onGoto` reaches every screen id you use.
+3. No absolute paths, no files from outside the folder that matter.
+
+## Push and review
+
+```bash
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype push <project>/<name> prototypes/<name> [--title "..."]
+```
+
+The first push creates the prototype with you as its owner and prints the review link. Send that link to the reviewers; they need access to the Signum project.
+
+Then the loop, until nothing is open:
+
+1. `prototype comments <project>/<name> --open`, and read each screenshot with the Read tool.
+2. Fix the prototype in its folder.
+3. `prototype push` the next version.
+4. `prototype reply <project>/<name> <n> "<what changed, in which version>"` for each comment you handled.
+
+Leave resolving to the reviewer and approving to the owner. Commit the prototype folder in the repo like any other change, so the next person can change it.
+
+`/awolve-spec:prototype` has the full command forms.

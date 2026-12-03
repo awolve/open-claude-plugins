@@ -32,6 +32,6 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype reply <project>/<na
 
 ## Making the prototype report its screen
 
-Signum adds a small script to every HTML page it serves. Call `Signum.screen("<id>", "<label>")` whenever the prototype shows a new screen, so comments land on the right screen, and register `Signum.onGoto(id => …)` to jump to a screen when a reviewer clicks a comment. `Signum.version` holds the version number, for keying fake data in local storage. A prototype that never calls `Signum.screen` gets one screen, `main`.
+Signum adds a small script to every HTML page it serves. Call `Signum.screen("<id>", "<label>")` whenever the prototype shows a new screen, so comments land on the right screen, and register `Signum.onGoto(id => …)` to jump to a screen when a reviewer clicks a comment. `Signum.version` holds the version number, for keying fake data in local storage. A prototype that never calls `Signum.screen` gets one screen, `main`. How to build a prototype that works well in review is in the `prototype` skill.
 
 Needs a Signum service with prototypes (at Awolve: Signum spec 066).
