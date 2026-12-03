@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.74.0 — 2026-12-03 — Björn Allvin
+
+- **Suggestions.** On a Signum service with suggested versions, a proposed change can wait for the feature's reviewer instead of changing the document. New `suggestion` commands: `create` (from an edited copy outside the synced folder; a copy inside it is refused, since every edit there is pushed as it is), `list` (one document, `--to-me` or `--mine`), `show`, `diff`, `update`, `withdraw`, `accept [--merge|--force]`, `reject` and `link` (after merging a suggestion with Claude, record the version that contains it). The `spec` skill says when to use them.
+- **A push kept as a suggestion says so.** When the service stores a push as a suggestion (HTTP 202), the CLI prints the service's notice ("Your edit was saved as a suggestion to …") instead of "push failed". The local file keeps its version, so further edits update the same suggestion.
+
 ## 0.73.1 — 2026-12-03 — Björn Allvin
 
 - **Items show their feature's real status.** `view-backlog`'s feature line and the feature groups in the backlog tree printed the old `featureStatus`, where a feature in `blocked`, `planned` or `ready_for_testing` reads as `in_progress`. They now print the shared `featureState` when the service sends it, and the old value otherwise.

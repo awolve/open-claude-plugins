@@ -59,6 +59,15 @@ Specs track reality, not intentions. The moment a decision lands — in chat, in
 
 Everything under the synced specs tree — including `specs/shared/` — is visible to **every portal user with access to the project**, which can include external stakeholders, clients, and testers. Never place non-shareable material there (infrastructure inventories, credentials, internal strategy, cost notes), and never rely on file extensions to keep something unexposed.
 
+### Suggestions
+
+A suggestion is a proposed next version of a document. It changes nothing until the feature's reviewer (its responsible person) accepts it, merges it, or rejects it.
+
+- **A push can become a suggestion.** When the service keeps a push as a suggestion, it answers with a notice ("Your edit was saved as a suggestion to …"); the CLI prints it. Tell the person: their edit did not change the document, and who decides. (At Awolve: people outside the company suggest unless they are the feature's responsible person.)
+- **To suggest instead of changing a document,** copy it outside the synced specs folder, edit the copy, and run `suggestion create <spec-file> <copy> --note "why"`. Never edit the synced file for this: every edit there is pushed as it is. `create` refuses a copy inside the synced folder.
+- **To merge a suggestion with Claude** (the reviewer asked for it, or the portal handed over a prompt): `suggestion show <id>` for its text and the version it was made on, `suggestion diff <id>` for what it changed. Edit the synced file so both the newer changes and the suggestion's survive, let the hook push it, then `suggestion link <id> <new version>` so the suggestion shows as accepted.
+- Accepting, rejecting and linking are the reviewer's calls. Confirm with the person before running them: the author is told.
+
 ### Commands — sync and management
 
 - `/awolve-spec:pull` — Pull latest spec files from the service
@@ -140,6 +149,12 @@ Full subcommand surface:
 | `delete-comment <comment-id>` | Delete a spec-doc comment (author only). Hard delete, audited. Confirm with user before calling — visible. |
 | `comments <file-path>` / `comment <file-path> <body> [--inline --anchor <text>]` | Read / add comments |
 | `resolve-comment <comment-id>` | Resolve a comment |
+| `suggestion create <spec-file> <copy> [--note "..."]` | Suggest the copy's text as the next version, without changing the document. The copy must be outside the synced folder. |
+| `suggestion list <spec-file> [--all]` / `suggestion list --to-me\|--mine` | Open suggestions on a document (`--all` adds decided ones), the ones waiting for you to review, or your own |
+| `suggestion show <id> [--out <file>]` / `suggestion diff <id> [--against base\|latest]` | A suggestion's text and the version it was made on / what it changed |
+| `suggestion update <id> <copy>` / `suggestion withdraw <id>` | The author's: replace the text, or take it back |
+| `suggestion accept <id> [--merge\|--force]` / `suggestion reject <id> [reason]` | The reviewer's. A suggestion made on an older version is refused unless `--merge` (keep the newer changes too; refused when both changed the same paragraph) or `--force` (replace them). Confirm first: the author is told. |
+| `suggestion link <id> <version>` | After merging with Claude: record that this version contains the suggestion, so it shows as accepted |
 | `reviews <file-path>` / `review <file-path> <verdict> [body]` | Read / submit reviews |
 | `versions <file-path>` / `save <file-path> <summary>` | Version history / snapshot |
 | `backlog [project-id] [--epics\|--flat] [--status STATUS] [--priority PRIORITY] [--assignee EMAIL\|--unassigned] [--tag TAG ...] [--untagged]` | List backlog items. Default = tree view: `E<n>` epic headers, their features with the items delivering them, the epic's direct items, sub-items indented under their item, then `no epic`. `--epics` lists the epics; `--flat` ignores hierarchy. `--assignee` and `--tag` force flat view, otherwise a matching sub-item would vanish whenever its parent didn't match too. `--tag` is repeatable and OR-ed. On a service from before real epics, groups by items marked as epics instead. |

@@ -18,6 +18,10 @@ Usage:
     specs-cli.py conflict diff <doc>   — Unified diff: local doc vs staged remote
     specs-cli.py conflict resolve <doc> --theirs|--mine|--merged <file>
                                        — Resolve a conflict: take remote, push local, or push a merged file
+    specs-cli.py suggestion create <spec-file> <edited-copy> [--note "..."]
+                                       — Suggest a new version without changing the document (copy must be
+                                         outside the synced folder); also: list, show, diff, update, withdraw,
+                                         accept [--merge|--force], reject, link — `suggestion --help`
     specs-cli.py cleanup-synced-tree [--dry-run] [--include-venv]
                                        — Purge legacy in-tree sync/build artifacts (.remote, conflict copies,
                                          .specs-trash/, and with --include-venv, _gen/.venv/)
@@ -679,6 +683,302 @@ def _init_and_auth():
 # ---------------------------------------------------------------------------
 # Comments
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Suggestions (Signum spec 065)
+#
+# A suggestion is a proposed new version of a document that only becomes a
+# version when the feature's reviewer accepts it (or merges it). Outside users'
+# pushes become suggestions on the service by themselves; anyone can choose to
+# suggest with `suggestion create`, from a copy outside the synced folder so
+# the synced file (and the auto-push) never carries the proposed text.
+# ---------------------------------------------------------------------------
+
+SUGGESTION_USAGE = """Usage:
+  specs-cli.py suggestion create <spec-file> <edited-copy> [--note "..."]
+  specs-cli.py suggestion list <spec-file> [--all] [--json]
+  specs-cli.py suggestion list --to-me|--mine [--json]
+  specs-cli.py suggestion show <id> [--out <file>] [--json]
+  specs-cli.py suggestion diff <id> [--against base|latest]
+  specs-cli.py suggestion update <id> <edited-copy>
+  specs-cli.py suggestion withdraw <id>
+  specs-cli.py suggestion accept <id> [--merge|--force]
+  specs-cli.py suggestion reject <id> [reason]
+  specs-cli.py suggestion link <id> <version>"""
+
+
+def _suggestion_service():
+    """(headers, service_url, cfg) or exit."""
+    cfg = config.read_config()
+    if not cfg:
+        print("Signum: no config found — create .claude/specs.md or .claude/specs.local.md", file=sys.stderr)
+        sys.exit(1)
+    headers = auth.get_headers()
+    if not headers:
+        print("Signum: not authenticated — run /awolve-signum:login first", file=sys.stderr)
+        sys.exit(1)
+    return headers, cfg["service_url"], cfg
+
+
+def _suggestion_call(url, headers, what, method="GET", data=None):
+    """(status, payload dict/list, raw body). Exits on a network error or 401."""
+    try:
+        status, body = api_request(url, method=method, headers=headers, data=data)
+    except ConnectionError as e:
+        print(f"Signum: {what} failed — {e}", file=sys.stderr)
+        sys.exit(1)
+    if status == 401:
+        print("Signum: authentication expired — run /awolve-signum:login", file=sys.stderr)
+        sys.exit(1)
+    try:
+        payload = json.loads(body) if body and body.strip() else {}
+    except json.JSONDecodeError:
+        payload = {}
+    return status, payload, body
+
+
+def _suggestion_fail(what, status, payload, body):
+    msg = payload.get("error") if isinstance(payload, dict) else None
+    print(f"Signum: {what} failed (HTTP {status}): {msg or (body or '')[:300]}", file=sys.stderr)
+    sys.exit(1)
+
+
+def inside_synced_specs(cfg, path):
+    """True when `path` lies in a configured specs folder (edits there are auto-pushed)."""
+    for candidate in {os.path.abspath(path), os.path.realpath(path)}:
+        if config.find_project_for_file(cfg, candidate):
+            return True
+    return False
+
+
+def _read_copy(cfg, path):
+    """The text of an edited copy, without any sync header. Refuses a file in the synced folder."""
+    if inside_synced_specs(cfg, path):
+        print(
+            f"Signum: {path} is inside the synced specs folder, where every edit is pushed as it is. "
+            "Copy the document somewhere outside it (your home folder or a temp folder), edit the copy, "
+            "and pass the copy's path.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except (IOError, OSError) as e:
+        print(f"Signum: cannot read {path} — {e}", file=sys.stderr)
+        sys.exit(1)
+    _, body = parse_frontmatter(text)
+    return strip_frontmatter(body).strip()
+
+
+def suggestion_create(spec_file, copy_path, note=None):
+    """Suggest the text of `copy_path` as the next version of `spec_file`."""
+    headers, service_url, cfg = _suggestion_service()
+    content = _read_copy(cfg, copy_path)
+    if not content:
+        print(f"Signum: {copy_path} is empty", file=sys.stderr)
+        sys.exit(1)
+    _, headers, service_url, doc_id, *_ = resolve_doc_id(spec_file)
+    try:
+        with open(os.path.abspath(spec_file), "r", encoding="utf-8") as f:
+            meta, _ = parse_frontmatter(f.read())
+    except (IOError, OSError) as e:
+        print(f"Signum: cannot read {spec_file} — {e}", file=sys.stderr)
+        sys.exit(1)
+    base = meta.get("spec_version")
+    if not isinstance(base, int):
+        print(f"Signum: {spec_file} has no spec_version — pull it first", file=sys.stderr)
+        sys.exit(1)
+    data = {"content": content, "baseVersion": base}
+    if note:
+        data["note"] = note
+    status, payload, body = _suggestion_call(
+        f"{service_url}/api/documents/{doc_id}/suggestions", headers, "suggestion", method="POST", data=data)
+    if status == 200 and payload.get("kind") == "unchanged":
+        print(f"Signum: {payload.get('message') or 'nothing stored: the text is unchanged.'}")
+        return
+    if status != 201:
+        _suggestion_fail("suggestion", status, payload, body)
+    s = payload.get("suggestion") or {}
+    print(f"Signum: suggested S{s.get('number')} on v{s.get('baseVersion')} — it waits for the feature's reviewer.")
+    print(f"  id:  {s.get('id')}")
+    if s.get("url"):
+        print(f"  url: {s['url']}")
+
+
+def _suggestion_line(s, with_doc=False):
+    state = s.get("state", "?")
+    if state == "accepted" and s.get("acceptedVersion"):
+        state = f"accepted as v{s['acceptedVersion']}"
+    elif state == "rejected" and s.get("reason"):
+        state = f"rejected: {s['reason']}"
+    when = (s.get("createdAt") or "")[:10]
+    where = f"{s.get('project')}/{s.get('featureId', '').split('/')[-1]}/{s.get('filename')}  " if with_doc else ""
+    line = f"S{s.get('number')}  {where}{state}  by {s.get('author')}  on v{s.get('baseVersion')}  {when}  [{s.get('id')}]"
+    if s.get("note"):
+        line += f"\n      “{s['note']}”"
+    return line
+
+
+def suggestion_list(spec_file=None, scope=None, show_all=False, as_json=False):
+    """Suggestions on one document, or the caller's (`mine`) or for the caller to review (`to-me`)."""
+    headers, service_url, _ = _suggestion_service()
+    if scope:
+        query = "to=me" if scope == "to-me" else "by=me"
+        status, payload, body = _suggestion_call(f"{service_url}/api/portal/suggestions?{query}", headers, "list")
+        if status != 200:
+            _suggestion_fail("list", status, payload, body)
+        rows = payload.get("items", []) if isinstance(payload, dict) else []
+    else:
+        _, headers, service_url, doc_id, *_ = resolve_doc_id(spec_file)
+        url = f"{service_url}/api/documents/{doc_id}/suggestions" + ("" if show_all else "?state=open")
+        status, payload, body = _suggestion_call(url, headers, "list")
+        if status != 200:
+            _suggestion_fail("list", status, payload, body)
+        rows = payload if isinstance(payload, list) else []
+    if as_json:
+        print(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        print("Signum: no suggestions" + ("" if scope or show_all else " open (--all shows decided ones)"))
+        return
+    for s in rows:
+        print(_suggestion_line(s, with_doc=bool(scope)))
+
+
+def suggestion_show(sid, out=None, as_json=False):
+    """One suggestion: who, which version it was made on, and its text."""
+    headers, service_url, _ = _suggestion_service()
+    status, s, body = _suggestion_call(f"{service_url}/api/suggestions/{sid}", headers, "show")
+    if status != 200:
+        _suggestion_fail("show", status, s, body)
+    if as_json:
+        print(json.dumps(s, indent=2))
+        return
+    latest = s.get("latestVersion")
+    stale = isinstance(latest, int) and latest > s.get("baseVersion", 0)
+    print(f"S{s.get('number')} by {s.get('author')} · {s.get('state')} · made on v{s.get('baseVersion')}"
+          + (f" · the document is now v{latest} (changed since)" if stale else f" · v{latest} is still the latest"))
+    if s.get("note"):
+        print(f"note: {s['note']}")
+    print(f"id: {s.get('id')}")
+    if out:
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(s.get("content", ""))
+        print(f"Signum: suggested text written to {out}")
+        return
+    print("--- suggested text ---")
+    print(s.get("content", ""))
+
+
+def suggestion_diff(sid, against="base"):
+    headers, service_url, _ = _suggestion_service()
+    status, payload, body = _suggestion_call(f"{service_url}/api/suggestions/{sid}/diff?against={against}", headers, "diff")
+    if status != 200:
+        _suggestion_fail("diff", status, payload, body)
+    print(payload.get("diff", ""))
+
+
+def suggestion_act(sid, action, value=None):
+    """update / withdraw / accept / reject / link."""
+    headers, service_url, cfg = _suggestion_service()
+    base = f"{service_url}/api/suggestions/{sid}"
+    if action == "update":
+        status, payload, body = _suggestion_call(base, headers, "update", "PATCH", {"content": _read_copy(cfg, value)})
+        done = "Signum: suggestion updated"
+    elif action == "withdraw":
+        status, payload, body = _suggestion_call(base, headers, "withdraw", "PATCH", {"state": "withdrawn"})
+        done = "Signum: suggestion withdrawn"
+    elif action == "accept":
+        status, payload, body = _suggestion_call(f"{base}/accept", headers, "accept", "POST",
+                                                 {"force": value == "force", "merge": value == "merge"})
+        done = f"Signum: accepted as v{payload.get('version') if isinstance(payload, dict) else '?'} — pull to get it"
+    elif action == "reject":
+        status, payload, body = _suggestion_call(f"{base}/reject", headers, "reject", "POST", {"reason": value or None})
+        done = "Signum: suggestion rejected"
+    elif action == "link":
+        status, payload, body = _suggestion_call(f"{base}/link", headers, "link", "POST", {"version": value})
+        done = f"Signum: suggestion linked to v{value}; it shows as accepted"
+    else:
+        print(SUGGESTION_USAGE, file=sys.stderr)
+        sys.exit(1)
+    if status != 200:
+        _suggestion_fail(action, status, payload, body)
+    print(done)
+
+
+def suggestion_main(args):
+    """`specs-cli.py suggestion <sub> ...` — args start after 'suggestion'."""
+    if not args or args[0] in ("-h", "--help"):
+        print(SUGGESTION_USAGE)
+        return
+    sub, rest = args[0], args[1:]
+
+    def opt(name):
+        if name in rest:
+            i = rest.index(name)
+            if i + 1 < len(rest):
+                val = rest[i + 1]
+                del rest[i:i + 2]
+                return val
+        return None
+
+    def flag(name):
+        if name in rest:
+            rest.remove(name)
+            return True
+        return False
+
+    def need(n):
+        if len(rest) < n:
+            print(SUGGESTION_USAGE, file=sys.stderr)
+            sys.exit(1)
+
+    if sub == "create":
+        note = opt("--note")
+        need(2)
+        suggestion_create(rest[0], rest[1], note)
+    elif sub == "list":
+        as_json = flag("--json")
+        show_all = flag("--all")
+        scope = "to-me" if flag("--to-me") else "mine" if flag("--mine") else None
+        if not scope:
+            need(1)
+        suggestion_list(rest[0] if rest else None, scope=scope, show_all=show_all, as_json=as_json)
+    elif sub == "show":
+        out = opt("--out")
+        as_json = flag("--json")
+        need(1)
+        suggestion_show(rest[0], out=out, as_json=as_json)
+    elif sub == "diff":
+        against = opt("--against") or "base"
+        need(1)
+        suggestion_diff(rest[0], "latest" if against == "latest" else "base")
+    elif sub == "update":
+        need(2)
+        suggestion_act(rest[0], "update", rest[1])
+    elif sub == "withdraw":
+        need(1)
+        suggestion_act(rest[0], "withdraw")
+    elif sub == "accept":
+        merge, force = flag("--merge"), flag("--force")
+        need(1)
+        suggestion_act(rest[0], "accept", "merge" if merge else "force" if force else None)
+    elif sub == "reject":
+        need(1)
+        suggestion_act(rest[0], "reject", " ".join(rest[1:]) or None)
+    elif sub == "link":
+        need(2)
+        try:
+            version = int(rest[1].lstrip("vV"))
+        except ValueError:
+            print(f"Signum: '{rest[1]}' is not a version number", file=sys.stderr)
+            sys.exit(1)
+        suggestion_act(rest[0], "link", version)
+    else:
+        print(SUGGESTION_USAGE, file=sys.stderr)
+        sys.exit(1)
+
 
 def list_comments(file_path, as_json=False):
     """List comments on a spec document."""
@@ -1946,6 +2246,18 @@ def _synced_status_fields(service_url, headers, project_id, doc_id):
     return {}
 
 
+def _suggestion_notice(resp_body):
+    """The plain-language line for a push the service kept as a suggestion (HTTP 202)."""
+    try:
+        data = json.loads(resp_body) if resp_body and resp_body.strip() else {}
+    except json.JSONDecodeError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    # The service's notice already names the reviewer and links the suggestion.
+    return data.get("notice") or "Your edit was saved as a suggestion, not a new version. The feature's reviewer decides."
+
+
 def push(file_path, base_version_override=None):
     """Push a single spec file to the service.
 
@@ -2028,6 +2340,12 @@ def push(file_path, base_version_override=None):
     if status_code == 401:
         print("Signum: authentication expired — run /awolve-signum:login", file=sys.stderr)
         sys.exit(1)
+    if status_code == 202:
+        # Spec 065: the service stored the push as a suggestion for the
+        # feature's reviewer, not as a version. Say so; the local file keeps
+        # its base version, so the next edit updates the same suggestion.
+        print(f"Signum: {_suggestion_notice(resp_body)}")
+        return True
     if status_code not in (200, 201, 204):
         print(f"Signum: push failed (HTTP {status_code}): {resp_body}", file=sys.stderr)
         sys.exit(1)
@@ -10762,6 +11080,8 @@ def main():
             print("Usage: specs-cli.py feature-snapshot <project-id> <feature-name> [--json]", file=sys.stderr)
             sys.exit(1)
         feature_snapshot(args[1], args[2], as_json="--json" in args)
+    elif cmd == "suggestion":
+        suggestion_main(args[1:])
     elif cmd == "comments":
         if len(args) < 2:
             print("Usage: specs-cli.py comments <file-path> [--json]", file=sys.stderr)
