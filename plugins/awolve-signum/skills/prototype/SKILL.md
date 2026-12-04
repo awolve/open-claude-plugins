@@ -66,4 +66,14 @@ Then the loop, until nothing is open:
 
 Leave resolving to the reviewer. Commit the prototype folder in the repo like any other change, so the next person can change it.
 
+## Status
+
+The owner sets the status, on the prototype's page or with `prototype describe <project>/<name> --status <status>`. Nothing changes it by itself.
+
+- `draft` while it is being built; set `in_review` when you send the link to reviewers.
+- `done` when the review is over. It locks the prototype: no new versions, no new comments.
+- `archived` for an old or dropped one: locked, and hidden from the list.
+
+A push to a `done` or `archived` prototype is refused. If more work is needed, the owner sets it back to `in_review` first. Set the status only when the person asks; it is theirs to decide.
+
 `/awolve-signum:prototype` has the full command forms.

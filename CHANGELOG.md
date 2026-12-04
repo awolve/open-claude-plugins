@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.79.0 — 2026-12-04 — Björn Allvin
+
+- **`prototype describe <project>/<name> --status draft|in_review|done|archived`** sets a prototype's status. Only its owner may, and nothing changes it by itself any more. `done` and `archived` lock the prototype: a push is refused and comments are read-only. `archived` also hides it from the list. The description is now optional for `describe`.
+
 ## 0.78.0 — 2026-12-03 — Björn Allvin
 
 - **`prototype describe <project>/<name> "<text>" [--title "..."]`** sets a prototype's description or title without pushing a new version. `""` clears the description.

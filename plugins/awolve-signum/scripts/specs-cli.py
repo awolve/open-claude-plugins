@@ -10023,8 +10023,11 @@ PROTOTYPE_USAGE = """Usage:
   specs-cli.py prototype list <project> [--json]
   specs-cli.py prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
   specs-cli.py prototype reply <project>/<name> <n> "<text>"
-  specs-cli.py prototype describe <project>/<name> "<description>" [--title "..."]
-      (an empty "" clears the description; no new version is pushed)"""
+  specs-cli.py prototype describe <project>/<name> ["<description>"] [--title "..."] [--status draft|in_review|done|archived]
+      (an empty "" clears the description; no new version is pushed.
+       Only the owner sets --status; done and archived lock the prototype)"""
+
+PROTOTYPE_STATUSES = ("draft", "in_review", "done", "archived")
 
 PROTOTYPE_MAX_BYTES = 10 * 1024 * 1024
 PROTOTYPE_MAX_FILES = 200
@@ -10300,10 +10303,15 @@ def prototype_reply(ref, number, text):
     print(f"Signum: replied to #{n} on {project}/{name}")
 
 
-def prototype_describe(ref, description=None, title=None):
-    """Set the description (empty clears it) and/or the title, without a new version."""
+def prototype_describe(ref, description=None, title=None, status=None):
+    """Set the description (empty clears it), the title and/or the status, without a new version."""
     project, name = _proto_ref(ref)
     data = {}
+    if status is not None:
+        if status not in PROTOTYPE_STATUSES:
+            print(f"Signum: --status must be one of {', '.join(PROTOTYPE_STATUSES)}", file=sys.stderr)
+            sys.exit(1)
+        data["status"] = status
     if description is not None:
         data["description"] = description.strip() or None
     if title is not None:
@@ -10319,8 +10327,11 @@ def prototype_describe(ref, description=None, title=None):
         f"{service_url}{_proto_base(project, name)}", headers, "prototype describe", method="PATCH", data=data)
     if status != 200:
         _suggestion_fail("prototype describe", status, payload, body)
-    what = " and ".join(k for k in ("title", "description") if k in data)
+    what = " and ".join(k for k in ("title", "description", "status") if k in data)
     print(f"Signum: updated the {what} of {project}/{name}")
+    if "status" in data:
+        locked = " (locked: no new versions or comments)" if data["status"] in ("done", "archived") else ""
+        print(f"    status: {payload.get('status')}{locked}")
     if "description" in data:
         print(f"    {payload.get('description') or '(no description)'}")
 
@@ -10372,8 +10383,9 @@ def prototype_main(args):
         prototype_reply(rest[0], rest[1], " ".join(rest[2:]))
     elif sub == "describe":
         title = opt("--title")
+        status = opt("--status")
         need(1)
-        prototype_describe(rest[0], " ".join(rest[1:]) if len(rest) > 1 else None, title)
+        prototype_describe(rest[0], " ".join(rest[1:]) if len(rest) > 1 else None, title, status)
     else:
         print(PROTOTYPE_USAGE, file=sys.stderr)
         sys.exit(1)
