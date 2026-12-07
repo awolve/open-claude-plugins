@@ -4,7 +4,7 @@ Claude Code plugin for spec-driven development with Awolve Signum (specs.awolve.
 
 ## How it works
 
-- **Session start hook** pulls the latest specs automatically
+- **Session start hook** pulls the latest specs automatically, in its own process: the hook returns after 3 seconds at most and a longer pull finishes in the background (one per folder at a time)
 - **PostToolUse hook** detects when a spec file is written/edited and pushes changes
 - **Sync commands** (`/awolve-signum:pull`, `/awolve-signum:login`, `/awolve-signum:status`) for manual sync control
 - **Review commands** (`/awolve-signum:comments`, `/awolve-signum:review`, `/awolve-signum:save`, `/awolve-signum:update`) for the collaboration loop

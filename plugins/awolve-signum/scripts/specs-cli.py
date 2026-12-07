@@ -2700,6 +2700,87 @@ def _hooks_belong_to_successor(project_dir, plugin_name=None):
     return name != SUCCESSOR_PLUGIN and _plugin_enabled(SUCCESSOR_PLUGIN_KEY, project_dir)
 
 
+# The session-start pull runs in its own process, so a session never waits for
+# it. Claude Code holds back the first prompt until SessionStart hooks return,
+# and cancels a hook at its timeout: a pull longer than that made every session
+# wait the full timeout and never finished.
+SESSION_PULL_WAIT_S = 3      # how long the hook waits for a quick pull, to relay what it printed
+SESSION_PULL_LOCK_MAX_S = 600  # a lock older than this is from a pull that died
+
+
+def _session_pull_lock_path(project_dir):
+    key = hashlib.sha256(os.path.abspath(project_dir).encode("utf-8")).hexdigest()[:16]
+    return os.path.join(conflict_store.specs_cache_dir(), "session-pull", f"{key}.lock")
+
+
+def _session_pull_take_lock(lock_path):
+    """Create the lock; False when another session's pull for this folder holds it."""
+    os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+    try:
+        if time.time() - os.path.getmtime(lock_path) < SESSION_PULL_LOCK_MAX_S:
+            return False
+        os.remove(lock_path)
+    except OSError:
+        pass
+    try:
+        os.close(os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except OSError:
+        return False
+    return True
+
+
+def handle_session_start(project_dir, wait_s=None):
+    """Start the pull in the background; relay its output when it ends within `wait_s`."""
+    import subprocess
+
+    wait_s = SESSION_PULL_WAIT_S if wait_s is None else wait_s
+    lock_path = _session_pull_lock_path(project_dir)
+    if not _session_pull_take_lock(lock_path):
+        return 0
+    log_path = lock_path[: -len(".lock")] + ".log"
+    detach = (
+        {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
+        if os.name == "nt"
+        else {"start_new_session": True}
+    )
+    try:
+        with open(log_path, "w", encoding="utf-8") as log:
+            child = subprocess.Popen(
+                [sys.executable, os.path.abspath(__file__), "hook", "session-start-run", lock_path],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                env={**os.environ, "CLAUDE_PROJECT_DIR": project_dir},
+                **detach,
+            )
+    except OSError:
+        try:
+            os.remove(lock_path)
+        except OSError:
+            pass
+        return 0
+    try:
+        code = child.wait(timeout=wait_s)
+    except subprocess.TimeoutExpired:
+        print("Signum: still pulling specs in the background; spec files may be a minute behind.")
+        return 0
+    try:
+        with open(log_path, encoding="utf-8", errors="replace") as log:
+            sys.stdout.write(log.read())
+    except OSError:
+        pass
+    return code
+
+
+def run_session_start_pull(lock_path):
+    """The background half of the session-start hook: pull, then release the lock."""
+    try:
+        pull(project_filter=None, quiet=True, delete_mode="trash", force_full=False)
+    finally:
+        try:
+            os.remove(lock_path)
+        except OSError:
+            pass
+
+
 def handle_post_tool_use():
     """Read PostToolUse JSON from stdin. Push if a spec file was edited."""
     try:
@@ -11534,13 +11615,17 @@ def main():
         # Entry point for hooks.json. The older plugin name runs nothing when
         # the newer one is enabled; that copy owns sync for the session.
         event = args[1] if len(args) > 1 else ""
+        if event == "session-start-run" and len(args) > 2:
+            # Started by `hook session-start`, in its own process.
+            run_session_start_pull(args[2])
+            sys.exit(0)
         if event not in ("session-start", "post-tool-use", "stop"):
             print("Usage: specs-cli.py hook <session-start|post-tool-use|stop>", file=sys.stderr)
             sys.exit(1)
         project_dir = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
         if not _hooks_belong_to_successor(project_dir):
             if event == "session-start":
-                pull(project_filter=None, quiet=True, delete_mode="trash", force_full=False)
+                sys.exit(handle_session_start(project_dir))
             elif event == "stop":
                 handle_stop()
             else:

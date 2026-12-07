@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.80.0 — 2026-12-07 — Björn Allvin
+
+- **A session no longer waits for the session-start pull.** The pull now runs in its own process. The hook waits 3 seconds for it: a quick pull still reports what it found, and a longer one goes on in the background with one line saying so. Before, Claude Code held back the first prompt until the pull ended, and with many projects it hit the hook's 30 second limit every time and was cancelled half-way.
+- **One session-start pull per folder at a time.** A session that starts while another session's pull for the same folder is still running starts no second one.
+
 ## 0.79.0 — 2026-12-04 — Björn Allvin
 
 - **`prototype describe <project>/<name> --status draft|in_review|done|archived`** sets a prototype's status. Only its owner may, and nothing changes it by itself any more. `done` and `archived` lock the prototype: a push is refused and comments are read-only. `archived` also hides it from the list. The description is now optional for `describe`.
