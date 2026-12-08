@@ -16,7 +16,7 @@ First determine which project to show bugs for. If the user specifies one, use i
 Then run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py bugs <project-id> [--status STATUS | --all] [--json] [--assignee EMAIL|--unassigned] [--tag TAG ...] [--untagged]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bugs <project-id> [--status STATUS | --all] [--json] [--assignee EMAIL|--unassigned] [--tag TAG ...] [--untagged]
 ```
 
 Filters:
@@ -39,5 +39,5 @@ Also mention that bugs can be viewed in the portal at `specs.awolve.ai/portal/<p
 `--source widget` narrows the list to reports filed through a project's feedback user — an in-app widget, not a person with an account. The reporter shown on those rows is what the host app asserted; the feedback user's own name is the fallback. See `/awolve-signum:feedback-users`.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py bugs <project-id> --source widget
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bugs <project-id> --source widget
 ```

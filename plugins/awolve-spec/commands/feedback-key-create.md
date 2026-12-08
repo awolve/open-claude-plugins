@@ -13,7 +13,7 @@ Parse `<project> <user-ref> [--label <text>]`. Label the key with where it lives
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py feedback-key-create <project-id> <user-ref> --label "<where it lives>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" feedback-key-create <project-id> <user-ref> --label "<where it lives>"
 ```
 
 ## Handling the key

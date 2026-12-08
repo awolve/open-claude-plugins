@@ -12,7 +12,7 @@ List the epics of a project. An epic sits one level above features: project → 
 Determine the project. If the user specifies one, use it; if exactly one project is configured, use that; otherwise ask.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epics <project-id> [--all] [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epics <project-id> [--all] [--json]
 ```
 
 - `--all` includes archived epics (hidden by default).

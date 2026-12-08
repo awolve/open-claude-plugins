@@ -12,7 +12,7 @@ Answer "where does this programme stand?" from one call: the programme's current
 Determine the programme id. If the user names one, use it; otherwise list them with `/awolve-signum:programmes` and ask.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py programme <programme-id> [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" programme <programme-id> [--json]
 ```
 
 - A programme deadline's progress counts its own items **and** the items of every member deadline linked to it. With neither it says `not broken down yet`, never 0%.

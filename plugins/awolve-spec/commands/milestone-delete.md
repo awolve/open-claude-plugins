@@ -12,5 +12,5 @@ Delete one milestone. A deadline's items are not deleted: they go back to Unplan
 Determine the project as usual, and name the milestone by its name or id. Confirm with the user before deleting; say how many items the deadline holds (from `/awolve-spec:milestones`).
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py milestone-delete <project-id> <milestone-name-or-id>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" milestone-delete <project-id> <milestone-name-or-id>
 ```

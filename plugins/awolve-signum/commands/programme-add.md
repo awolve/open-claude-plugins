@@ -10,7 +10,7 @@ Add a project to a programme. Only the membership changes: the project's phases,
 ## Instructions
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py programme-add <programme-id> <project-id>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" programme-add <programme-id> <project-id>
 ```
 
 - A project may be in several programmes, and a programme may hold projects from different clients.

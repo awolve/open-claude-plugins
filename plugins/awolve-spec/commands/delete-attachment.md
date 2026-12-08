@@ -14,7 +14,7 @@ Gather:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py delete-attachment <attachment-id>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" delete-attachment <attachment-id>
 ```
 
 Always confirm with the user before deleting unless they've explicitly asked for it.

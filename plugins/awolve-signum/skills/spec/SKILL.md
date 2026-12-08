@@ -119,7 +119,7 @@ A prototype is a small working app with fake data that people click through and 
 
 ## specs-cli.py reference
 
-Most slash commands wrap `${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py`. When a slash command does not exist for what you need, call the CLI directly — don't grep the script source and don't reach for the raw HTTP API. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py --help` to confirm.
+Most slash commands wrap `"${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py"` (keep the quotes: the path can hold a space). When a slash command does not exist for what you need, call the CLI directly — don't grep the script source and don't reach for the raw HTTP API. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" --help` to confirm.
 
 Full subcommand surface:
 
@@ -192,7 +192,7 @@ Service base URL lives in `~/.claude-specs/config.yaml` (`service_url`). The por
 ### Conventions when calling the CLI directly
 
 - Pass `--json` where available (`comments`, `reviews`, `versions`, `log`, `view-bug`, `bug-comments`) when you need to parse output.
-- **What you create is the session's person's by default.** Every `create-feature` gets `--responsible <their email>` and every `backlog-add` gets `--assignee <their email>`, the email `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/auth.py status` prints as `authenticated as …`. Use another email only when the user names that person; leave the flag off only when they ask for it unassigned, or the login is an API key with no person behind it. Otherwise new work lands with no owner and shows up in nobody's My work. **Say it when you report the creation**: "Created Item #42, assigned to you" (or to whoever it went to), so the person knows it is in their My work and can ask for it to go elsewhere.
+- **What you create is the session's person's by default.** Every `create-feature` gets `--responsible <their email>` and every `backlog-add` gets `--assignee <their email>`, the email `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" status` prints as `authenticated as …`. Use another email only when the user names that person; leave the flag off only when they ask for it unassigned, or the login is an API key with no person behind it. Otherwise new work lands with no owner and shows up in nobody's My work. **Say it when you report the creation**: "Created Item #42, assigned to you" (or to whoever it went to), so the person knows it is in their My work and can ask for it to go elsewhere.
 - **Starting work on a feature or item? Making it their Now is the default, confirmed first.** When the session begins working on one that is assigned to (or the responsibility of) the person running it, and it isn't their Now already (`my-work` shows `NOW`), propose it as the plan, not an open question: "I'll make Item #42 your Now. OK?" On a yes or a plain go-ahead, run `order-move <project-id> '#N' --now` (a feature by its folder name, `order-move <project-id> 038-pocket-recorder --now`, since `#N` only finds items) and say it is done. Skip it only if they say no. Never move it before they answer: the order is theirs.
 - Never pass a numeric prefix to `create-feature <name>` — the service rejects it with HTTP 500 and auto-numbers the feature anyway.
 - Feature identifiers in URLs and subcommand arguments are the folder name (e.g. `030-terminal-resume-session`), not the UUID.
@@ -287,7 +287,7 @@ When a user needs to set up specs config:
 4. **Only create `.claude/specs.local.md`** if the user has a machine-specific path override
 5. **Never create both** unless the user explicitly needs a personal override
 
-Authentication is stored in `~/.claude-specs/auth.json` (per-machine, created by `/awolve-signum:login`).
+Authentication is stored in `~/.claude-specs/auth.json` (per-machine, created by `/awolve-signum:login`). A session started with `CLAUDE_CONFIG_DIR` set to another folder than `~/.claude` (a second Claude account on the same machine) keeps its own login in `$CLAUDE_CONFIG_DIR/signum/auth.json`, so logging in there never changes who the other account's sessions are. `auth.py status` asks the service who you are and prints the login file it read.
 
 ## Updating the plugin
 

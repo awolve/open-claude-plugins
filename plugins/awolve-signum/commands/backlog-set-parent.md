@@ -18,17 +18,17 @@ References accept UUIDs or `#N` numeric form (with or without `#`). `none` (or `
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-set-parent <project-id> <item-id-or-#N> <parent-id-or-#N|none>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-set-parent <project-id> <item-id-or-#N> <parent-id-or-#N|none>
 ```
 
 Examples:
 
 ```bash
 # Make item #7 a sub-item of #4
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-set-parent my-project 7 4
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-set-parent my-project 7 4
 
 # Detach #7 from its parent (back to top-level)
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-set-parent my-project 7 none
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-set-parent my-project 7 none
 ```
 
 A sub-item takes its parent's epic. Becoming a sub-item drops an epic the item had on its own.

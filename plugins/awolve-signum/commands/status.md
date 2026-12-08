@@ -11,11 +11,11 @@ Show the sync status of local spec files and authentication.
 Run these two commands:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py status
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" status
 ```
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/auth.py status
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" status
 ```
 
 If not authenticated, suggest running `/awolve-signum:login`.

@@ -21,19 +21,19 @@ may be in **another project** you can read: write it as `<other-project>#N`.
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-depend <project-id> <item-id-or-#N> <blocker-id-or-#N-or-project#N>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-depend <project-id> <item-id-or-#N> <blocker-id-or-#N-or-project#N>
 ```
 
 Example — #251 cannot be done until the field in #256 exists:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-depend my-project 251 256
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-depend my-project 251 256
 ```
 
 Example — #88 in the web app waits for #12 in the API project:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-depend web-app 88 api#12
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-depend web-app 88 api#12
 ```
 
 ## Across projects

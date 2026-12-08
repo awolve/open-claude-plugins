@@ -11,7 +11,7 @@ How a project's bugs were handled over a period: how many came in, how long each
 Work out the project the same way `/awolve-spec:bugs` does: the one the user names, the only configured project, or ask. Work out the period: two days, `YYYY-MM-DD`, both included and read as Stockholm days. "Last month" means the previous calendar month; ask if the period is unclear.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py bug-report <project-id> --from YYYY-MM-DD --to YYYY-MM-DD [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bug-report <project-id> --from YYYY-MM-DD --to YYYY-MM-DD [--json]
 ```
 
 What the numbers mean:

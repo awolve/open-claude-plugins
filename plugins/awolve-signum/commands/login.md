@@ -20,14 +20,14 @@ Use AskUserQuestion to ask:
 
 Then, based on their answer:
 
-**If Azure CLI:** run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/auth.py login-azure` and then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/auth.py status` to verify. If it fails, tell the user to run `! az login` first, then retry.
+**If Azure CLI:** run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" login-azure` and then `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" status` to verify. If it fails, tell the user to run `! az login` first, then retry.
 
 **If API key:** tell the user:
 
 > 1. Go to https://specs.awolve.ai/portal/settings and generate an API key (if you don't have one)
 > 2. Copy the key to your clipboard
-> 3. Run: `! python3 ${CLAUDE_PLUGIN_ROOT}/scripts/auth.py login-apikey --from-clipboard`
+> 3. Run: `! python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" login-apikey --from-clipboard`
 >
 > The key is read from your clipboard, verified, and saved. Your clipboard is cleared afterwards.
 
-Then verify with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/auth.py status` and suggest `/awolve-signum:pull`.
+Then verify with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" status` and suggest `/awolve-signum:pull`.

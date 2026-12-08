@@ -13,7 +13,7 @@ The **Now** is only ever set by hand (`/awolve-signum:order-move … --now`, or 
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py my-work [--person EMAIL] [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" my-work [--person EMAIL] [--json]
 ```
 
 - **No `--person`:** your own order.

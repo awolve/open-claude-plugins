@@ -17,7 +17,7 @@ The user's argument "$ARGUMENTS" may contain a project name, feature name, or bo
 **Starting from a backlog item.** When the argument names an item, the feature is created *from* it, and the item is linked to the new feature as the one that delivers it:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-feature <project-id> --from-item <item-number> --responsible <your email>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" create-feature <project-id> --from-item <item-number> --responsible <your email>
 ```
 
 `--responsible` is the person running the session unless they name someone else (see `/awolve-spec:create-feature`).
@@ -27,7 +27,7 @@ This picks the folder name from the item's title (pass `--name <slug>` to choose
 Then read the item for context before gathering requirements:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py view-backlog <project-id> <item-number>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" view-backlog <project-id> <item-number>
 ```
 
 Its description and comments are the starting material for step 2 — ask about what they leave open rather than asking again what they already answer. **Quote the item's own words verbatim, in their original language,** wherever the exact wording matters, and write everything around the quote in the spec's language: a reporter's phrasing is evidence, and a translation of it is a paraphrase. Skip the folder creation below; the command above has already done it.
@@ -107,8 +107,8 @@ If the feature was created from a backlog item (step 1), it is already registere
 If this is a new feature (folder didn't exist before), register it in Signum:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-feature <project-id> <feature-name> --responsible <your email>
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-doc <project-id> <feature-name> requirements.md
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" create-feature <project-id> <feature-name> --responsible <your email>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" create-doc <project-id> <feature-name> requirements.md
 ```
 
 Then re-read the file to pick up the sync frontmatter that was added. The PostToolUse hook will handle pushes from here.
@@ -116,7 +116,7 @@ Then re-read the file to pick up the sync frontmatter that was added. The PostTo
 If the feature already exists but the document is new, register just the document:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-doc <project-id> <feature-name> requirements.md
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" create-doc <project-id> <feature-name> requirements.md
 ```
 
 If the file already has sync frontmatter, the PostToolUse hook handles the push automatically.

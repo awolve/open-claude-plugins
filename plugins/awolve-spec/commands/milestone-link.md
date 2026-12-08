@@ -12,7 +12,7 @@ Link a programme deadline to a deadline in one of its member projects. The membe
 Name the programme deadline by name or id, and the member deadline as `<project-id>:<deadline-name-or-id>`:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py milestone-link <programme-id> "<programme deadline>" <project-id>:"<member deadline>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" milestone-link <programme-id> "<programme deadline>" <project-id>:"<member deadline>"
 ```
 
 - Both ends must be deadlines; a date is refused (`milestone_is_date`).

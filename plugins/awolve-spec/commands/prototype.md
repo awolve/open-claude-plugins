@@ -12,12 +12,12 @@ A prototype is a small working app with fake data: several screens, state, and b
 Parse `$ARGUMENTS` and run the matching form:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."] [--source <folder>] [--force]
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype pull <project>/<name> [<folder>] [--version <n>] [--built] [--force]
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype list <project> [--json]
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype reply <project>/<name> <n> "<text>"
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype describe <project>/<name> ["<description>"] [--title "..."] [--status draft|in_review|done|archived]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" prototype push <project>/<name> <folder> [--title "..."] [--description "..."] [--source <folder>] [--force]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" prototype pull <project>/<name> [<folder>] [--version <n>] [--built] [--force]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" prototype list <project> [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" prototype reply <project>/<name> <n> "<text>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" prototype describe <project>/<name> ["<description>"] [--title "..."] [--status draft|in_review|done|archived]
 ```
 
 - **push:** sends every file in the folder (hidden files and `node_modules/` are left out) as the next version, v1 on the first push, which also creates the prototype with you as its owner. Refused before upload when the folder has no `index.html`, is over 10 MB, or holds more than 200 files; the message names the rule. A warning lists images loaded from another site: they may show as grey boxes in reviewers' screenshots, so prefer copying them into the folder. Prints the version and the review link. `--description` sets what the prototype is for, shown on its page; without it the description stays as it was. Pushing needs the developer or admin role on the project, or being the prototype's owner. A `done` or `archived` prototype refuses every push.

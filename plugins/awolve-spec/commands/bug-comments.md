@@ -18,14 +18,14 @@ Bug references accept the short numeric form (with or without `#`). Add `--json`
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py bug-comments <project-id> <bug-number> [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bug-comments <project-id> <bug-number> [--json]
 ```
 
 Examples:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py bug-comments spec-service 15
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py bug-comments spec-service 15 --json
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bug-comments spec-service 15
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bug-comments spec-service 15 --json
 ```
 
 ## Notes

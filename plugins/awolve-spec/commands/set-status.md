@@ -19,7 +19,7 @@ Ask the user what they want to update:
 Then run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py set-status <feature-or-doc-id> <status>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" set-status <feature-or-doc-id> <status>
 ```
 
 If the user refers to a spec by name (e.g. "mark 001-statistics as completed"), look up the feature ID from the config and local files.

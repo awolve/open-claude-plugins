@@ -13,7 +13,7 @@ Determine the project. If the user specifies one, use it; if exactly one project
 Run with optional flags:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog <project-id> [--epics|--flat] [--status STATUS] [--priority PRIORITY] [--assignee EMAIL|--unassigned] [--tag TAG ...] [--untagged]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog <project-id> [--epics|--flat] [--status STATUS] [--priority PRIORITY] [--assignee EMAIL|--unassigned] [--tag TAG ...] [--untagged]
 ```
 
 ### View modes (default: tree)
@@ -71,5 +71,5 @@ Highlight high-priority items. Mention that the same backlog can be viewed and m
 `--source widget` narrows the list to reports filed through a project's feedback user — an in-app widget, not a person with an account. The reporter shown on those rows is what the host app asserted; the feedback user's own name is the fallback. See `/awolve-spec:feedback-users`.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog <project-id> --source widget
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog <project-id> --source widget
 ```

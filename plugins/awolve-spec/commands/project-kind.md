@@ -10,8 +10,8 @@ Change a project's kind. A **programme** is a project that also holds member pro
 ## Instructions
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py project-kind <project-id> programme
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py project-kind <project-id> project
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" project-kind <project-id> programme
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" project-kind <project-id> project
 ```
 
 The service refuses, and the CLI says why, when:

@@ -26,7 +26,7 @@ Optional flags:
 Then run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py items [<project-id>] [--kind K] [--state S] [--source widget] [--all] [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" items [<project-id>] [--kind K] [--state S] [--source widget] [--all] [--json]
 ```
 
 Each line shows the number, kind, status label, title and assignee. Use `/awolve-signum:item` for the full record.

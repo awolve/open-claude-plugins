@@ -15,14 +15,14 @@ Parse the user's argument. Expected form:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py edit-comment <comment-id> "<body>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" edit-comment <comment-id> "<body>"
 ```
 
 Examples:
 
 ```bash
 # Tighten an unclear comment after re-reading the spec
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py edit-comment 7f5d… "Section 3 still needs an explicit rollback plan — the rest looks good."
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" edit-comment 7f5d… "Section 3 still needs an explicit rollback plan — the rest looks good."
 ```
 
 ## Notes

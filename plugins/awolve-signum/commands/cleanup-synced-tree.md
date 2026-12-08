@@ -15,9 +15,9 @@ OneDrive-synced tree: `*.remote` sidecars, OneDrive conflict copies
 Always start with a dry run and show the user the counts:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py cleanup-synced-tree --dry-run
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" cleanup-synced-tree --dry-run
 # include build artifacts in files/ and *-context/ libraries:
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py cleanup-synced-tree --dry-run --include-venv
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" cleanup-synced-tree --dry-run --include-venv
 ```
 
 Then, only with the user's go-ahead, run for real (drop `--dry-run`).

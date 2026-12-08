@@ -22,17 +22,17 @@ References accept UUIDs or `#N` numeric form (with or without `#`).
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-delete <project-id> <item-id-or-#N>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-delete <project-id> <item-id-or-#N>
 ```
 
 Examples:
 
 ```bash
 # Delete a single item
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-delete spec-service 14
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-delete spec-service 14
 
 # Delete an item with sub-items (they cascade)
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-delete spec-service 7
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-delete spec-service 7
 ```
 
 ## Notes

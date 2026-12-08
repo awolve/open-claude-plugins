@@ -16,8 +16,8 @@ If the user didn't provide arguments, ask:
 Then run one of:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py set-responsible <feature-id> <email>
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py set-responsible <feature-id> --unassign
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" set-responsible <feature-id> <email>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" set-responsible <feature-id> --unassign
 ```
 
 If the user refers to a feature by name (e.g. "make Anna responsible for 002-user-roles"), resolve the project from config and local files to get the full `project-id/feature-name` ID. "Me" means the logged-in user's email (`/awolve-spec:status` shows it).

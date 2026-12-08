@@ -15,7 +15,7 @@ Determine the backlog item. Accept either `#N` (the short number from `backlog`)
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py view-backlog <project-id> <item-id-or-#N>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" view-backlog <project-id> <item-id-or-#N>
 ```
 
 Pass `--json` to get the raw payload (parent, children, comments included) when you need to feed it into further processing.

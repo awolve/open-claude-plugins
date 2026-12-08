@@ -17,7 +17,7 @@ Before calling, confirm with the user that they want to delete — this is destr
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py delete-comment <comment-id>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" delete-comment <comment-id>
 ```
 
 ## Notes

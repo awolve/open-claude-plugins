@@ -27,7 +27,7 @@ Parse `$ARGUMENTS`. The first arg is always the local file path. The remainder s
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py attach $ARGUMENTS
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" attach $ARGUMENTS
 ```
 
 ## Notes

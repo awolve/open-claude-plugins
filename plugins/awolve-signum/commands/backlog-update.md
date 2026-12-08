@@ -30,29 +30,29 @@ At least one field flag is required: `--title`, `--description`, `--priority` (l
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update <project-id> <item-id-or-#N> [--title T] [--description T] [--priority P] [--status S] [--assignee EMAIL | --unassign] [--tags a,b | --add-tag T | --remove-tag T | --clear-tags] [--deployed-stage S --deployed-url U | --clear-deployment] [--feature NAME | --clear-feature] [--milestone <deadline> | --unmilestone]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update <project-id> <item-id-or-#N> [--title T] [--description T] [--priority P] [--status S] [--assignee EMAIL | --unassign] [--tags a,b | --add-tag T | --remove-tag T | --clear-tags] [--deployed-stage S --deployed-url U | --clear-deployment] [--feature NAME | --clear-feature] [--milestone <deadline> | --unmilestone]
 ```
 
 Examples:
 
 ```bash
 # Reframe a stale item
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update spec-service 14 --title "Edit/delete affordance for backlog items"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update spec-service 14 --title "Edit/delete affordance for backlog items"
 
 # Bump priority and mark in-progress
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update spec-service 14 --priority high --status in_progress
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update spec-service 14 --priority high --status in_progress
 
 # Replace the description
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update spec-service 14 --description "Add backlog-update and backlog-delete to the CLI."
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update spec-service 14 --description "Add backlog-update and backlog-delete to the CLI."
 
 # Put it on someone's plate — or take it off
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update spec-service 14 --assignee michael.dovland@awolve.ai
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update spec-service 14 --unassign
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update spec-service 14 --assignee michael.dovland@awolve.ai
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update spec-service 14 --unassign
 
 # Label it, un-label it, or set the labels outright
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update spec-service 14 --add-tag billing --add-tag "Needs UX"
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update spec-service 14 --remove-tag "Needs UX"
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update spec-service 14 --tags billing,regression
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update spec-service 14 --add-tag billing --add-tag "Needs UX"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update spec-service 14 --remove-tag "Needs UX"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update spec-service 14 --tags billing,regression
 ```
 
 ## Notes

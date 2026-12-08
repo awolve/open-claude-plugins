@@ -15,7 +15,7 @@ Gather:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-comments <project-id> <item-id-or-#N>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-comments <project-id> <item-id-or-#N>
 ```
 
 Pass `--json` for raw output.

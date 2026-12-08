@@ -24,7 +24,7 @@ The number is the bug's own number, the one `/awolve-signum:bugs` shows, even af
 Then run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py set-bug-status <project-id> <bug-number> <status>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" set-bug-status <project-id> <bug-number> <status>
 ```
 
 After closing a bug, remind the user to commit and push the actual fix if they haven't — the status change is just bookkeeping.

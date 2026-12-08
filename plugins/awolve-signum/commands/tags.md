@@ -11,7 +11,7 @@ Show the tag vocabulary for a project. Tags are free-form labels applied to back
 Determine the project. If the user specifies one, use it; if exactly one project is configured, use that; otherwise ask.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tags <project-id> [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tags <project-id> [--json]
 ```
 
 ### Output format

@@ -12,7 +12,7 @@ Promote a top-level item that has sub-items to a real epic. Its sub-items move u
 Always look at the plan first. Without `--yes` the command changes nothing:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-promote <project-id> '#N'
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epic-promote <project-id> '#N'
 ```
 
 It prints what would happen: the epic it would create, which sub-items move and how, which features move and which stay under the epic they already have, and that the item is archived.
@@ -20,7 +20,7 @@ It prints what would happen: the epic it would create, which sub-items move and 
 Show that plan to the user and ask for confirmation. Only after they say yes, run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-promote <project-id> '#N' --yes
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epic-promote <project-id> '#N' --yes
 ```
 
 The CLI prints the new epic's number (`E<n>`) and portal link.

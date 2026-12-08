@@ -51,13 +51,13 @@ Map natural language to the `--since` flag:
 Single project:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py log <project-id> [flags]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" log <project-id> [flags]
 ```
 
 All projects:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py log --all [flags]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" log --all [flags]
 ```
 
 ### 5. Summarize the output

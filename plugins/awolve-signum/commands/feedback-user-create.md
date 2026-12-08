@@ -13,7 +13,7 @@ Parse the argument as `<project> <name>` (the name may contain spaces). Name it 
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py feedback-user-create <project-id> <name>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" feedback-user-create <project-id> <name>
 ```
 
 The command prints the new user's id and the next step. A feedback user starts with no key; mint one with `/awolve-signum:feedback-key-create`.

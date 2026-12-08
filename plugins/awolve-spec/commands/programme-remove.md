@@ -12,11 +12,11 @@ Take a project out of a programme. The links from the programme's deadlines to t
 First run it without `--yes`. It changes nothing and says how many deadline links would go:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py programme-remove <programme-id> <project-id>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" programme-remove <programme-id> <project-id>
 ```
 
 Tell the user that count and ask. Only on a clear yes, run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py programme-remove <programme-id> <project-id> --yes
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" programme-remove <programme-id> <project-id> --yes
 ```

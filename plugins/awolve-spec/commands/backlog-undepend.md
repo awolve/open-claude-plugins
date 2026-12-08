@@ -25,13 +25,13 @@ item may remove any of its dependencies.
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-undepend <project-id> <item-id-or-#N> <blocker-id-or-#N>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-undepend <project-id> <item-id-or-#N> <blocker-id-or-#N>
 ```
 
 Example:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-undepend my-project 251 256
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-undepend my-project 251 256
 ```
 
 Removing a dependency that was never there is not an error — the delete is

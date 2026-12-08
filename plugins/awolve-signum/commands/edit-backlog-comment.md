@@ -18,13 +18,13 @@ Gather:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py edit-backlog-comment <project-id> <item-id-or-#N> <comment-id> "<body>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" edit-backlog-comment <project-id> <item-id-or-#N> <comment-id> "<body>"
 ```
 
 Example:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py edit-backlog-comment my-project 18 7f5d… "Shipped in 0.60.0 — starring works from the project list."
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" edit-backlog-comment my-project 18 7f5d… "Shipped in 0.60.0 — starring works from the project list."
 ```
 
 ## Notes

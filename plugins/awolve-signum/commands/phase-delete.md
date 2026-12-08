@@ -12,5 +12,5 @@ Delete one phase. The other phases stay as they are; if that leaves days no phas
 Determine the project as usual, and name the phase by its name or id. Confirm with the user before deleting.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py phase-delete <project-id> <phase-name-or-id>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" phase-delete <project-id> <phase-name-or-id>
 ```

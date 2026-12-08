@@ -15,7 +15,7 @@ Two example pages that link to each other: `example/login.html` and `example/das
 - Register it once:
 
   ```bash
-  python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-doc <project-id> <feature-name> mockups/<name>.html
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" create-doc <project-id> <feature-name> mockups/<name>.html
   ```
 
   If the file already exists, its HTML becomes version 1. If not, an empty page is created for you to fill.
@@ -57,7 +57,7 @@ Signum shows the page with JavaScript off, in an isolated frame. Build only what
 1. Read the comments:
 
    ```bash
-   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py comments <feature-folder>/mockups/<name>.html
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" comments <feature-folder>/mockups/<name>.html
    ```
 
    An area comment prints as `#3 box (596,118)–(684,170) on v1: Logo is too small`. Coordinates are design pixels from the top-left of the page at the design width. An arrow prints `arrow (x1,y1)→(x2,y2)` and points at its end point. `on v1` is the version the comment was made on; the page may have moved since.
@@ -65,7 +65,7 @@ Signum shows the page with JavaScript off, in an isolated frame. Build only what
 3. Answer on the mockup with a comment that names the number, e.g. `#3: logo is now 48 px high`:
 
    ```bash
-   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py comment <feature-folder>/mockups/<name>.html "#3: logo is now 48 px high"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" comment <feature-folder>/mockups/<name>.html "#3: logo is now 48 px high"
    ```
 
 4. Do not resolve another person's comment unless asked. They check the new version and resolve it.

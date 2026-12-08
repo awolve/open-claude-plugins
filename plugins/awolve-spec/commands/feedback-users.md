@@ -13,7 +13,7 @@ Determine the project. If the user specifies one, use it; if exactly one project
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py feedback-users <project-id>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" feedback-users <project-id>
 ```
 
 Pass `--json` for the raw rows.

@@ -19,7 +19,7 @@ Parse `<project> <user-ref>` plus any of:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py feedback-user-update <project-id> <user-ref> [--name N] [--origins a,b|none] [--per-minute N|default] [--per-hour N|default]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" feedback-user-update <project-id> <user-ref> [--name N] [--origins a,b|none] [--per-minute N|default] [--per-hour N|default]
 ```
 
 The command prints the user as it now stands.

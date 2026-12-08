@@ -13,7 +13,7 @@ Determine the project (explicit argument, the single configured project, or ask)
 **Look before you create.** Run `/awolve-spec:tags` first, or read the suggestions the service returns — most "new" tags are a re-spelling of one that already exists, and a split vocabulary is worse than a slightly wrong name.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-create <project-id> <name> [--color C] [--description D] [--force]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-create <project-id> <name> [--color C] [--description D] [--force]
 ```
 
 Colours: `slate`, `blue`, `teal`, `green`, `amber`, `orange`, `red`, `pink`, `violet`. Omit `--color` and one is picked from the name, so the same tag name always lands on the same colour.
@@ -35,13 +35,13 @@ When you see this, stop and ask the user rather than immediately re-running with
 
 ```bash
 # Ordinary create
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-create spec-service "Regression"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-create spec-service "Regression"
 
 # Pick the colour and explain what it is for
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-create spec-service "Needs UX" --color violet --description "Blocked on a design decision"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-create spec-service "Needs UX" --color violet --description "Blocked on a design decision"
 
 # You looked at the suggestions and they are a different thing
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-create spec-service "auth-ui" --force
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-create spec-service "auth-ui" --force
 ```
 
 ## Notes

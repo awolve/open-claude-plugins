@@ -15,7 +15,7 @@ Gather:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py restore-backlog <project-id> <item-uuid>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" restore-backlog <project-id> <item-uuid>
 ```
 
 The command prints the restored item's `#N` and title on success.

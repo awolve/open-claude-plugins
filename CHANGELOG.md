@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.82.0 — 2026-12-08 — Björn Allvin
+
+- **Hooks work when the plugin path has a space in it.** The three hooks, and every command example, now quote `${CLAUDE_PLUGIN_ROOT}`. Claude Desktop installs plugins under `~/Library/Application Support/...`, where each tool call ended with a hook error and no sync ran.
+- **`auth.py status` shows who the service says you are**, not an email kept from an earlier login, and corrects the stored one. It marks an external user, says when the stored login is rejected, and prints the login file it read. A new login now replaces the login file instead of merging into it, and an API-key login stores the email the service gives for the key.
+- **One login per Claude config folder.** A session started with `CLAUDE_CONFIG_DIR` set to another folder than `~/.claude` keeps its login in `$CLAUDE_CONFIG_DIR/signum/auth.json`, so logging in from one Claude account no longer changes who another account's sessions are. The default folder keeps `~/.claude-specs/auth.json`. The first time another folder is used it starts from a copy of the default login, so nobody has to log in again. Claude Desktop does not set `CLAUDE_CONFIG_DIR`, so its accounts still share the default login.
+
 ## 0.81.0 — 2026-12-08 — Björn Allvin
 
 - **`prototype pull <project>/<name> [<folder>] [--version <n>]`** unpacks a version into a folder, so you can change a prototype without the code repo it was built in: pull, change, push. It refuses a folder that already holds files; `--force` empties it first. A version can also be downloaded as a zip from the prototype's page in Signum.

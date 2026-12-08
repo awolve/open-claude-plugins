@@ -14,7 +14,7 @@ If the user didn't provide all arguments, ask:
 2. What's the new filename?
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py rename-doc <file-path> <new-filename>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" rename-doc <file-path> <new-filename>
 ```
 
 The `spec_doc_id` is preserved — only the filename changes in both the filesystem and the service.

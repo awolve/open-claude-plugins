@@ -17,7 +17,7 @@ If the user didn't provide all arguments, ask:
 A mockup is a static HTML page under `mockups/` (lower case, no subfolders). Its sync header sits in an HTML comment at the top. The `mockup` skill says how to write one.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-doc <project-id> <feature-name> <filename>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" create-doc <project-id> <feature-name> <filename>
 ```
 
 The file is created locally with sync frontmatter. If the file already exists without frontmatter, frontmatter is added. From this point, the PostToolUse hook handles auto-push on edits.

@@ -9,7 +9,7 @@ List the programmes you can see. A programme is a project of kind `programme`: i
 ## Instructions
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py programmes [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" programmes [--json]
 ```
 
 Each row shows the programme id, its name and client, and how many member projects it has. To see where one stands, use `/awolve-spec:programme <id>`.

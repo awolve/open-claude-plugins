@@ -28,35 +28,35 @@ At least one field flag is required: `--title`, `--description`, `--severity` (l
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug <project-id> <bug-number> [--title T] [--description T] [--severity S] [--assignee EMAIL | --unassign] [--tags a,b | --add-tag T | --remove-tag T | --clear-tags] [--deployed-stage S --deployed-url U | --clear-deployment] [--epic E<n> | none]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug <project-id> <bug-number> [--title T] [--description T] [--severity S] [--assignee EMAIL | --unassign] [--tags a,b | --add-tag T | --remove-tag T | --clear-tags] [--deployed-stage S --deployed-url U | --clear-deployment] [--epic E<n> | none]
 ```
 
 Examples:
 
 ```bash
 # Correct a stale description after the fix took a different shape than the original "Proposed fix"
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug myoffice 1 --description "Reverted to plain-text default; HTML opt-in via --html. See <commit-sha>."
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug myoffice 1 --description "Reverted to plain-text default; HTML opt-in via --html. See <commit-sha>."
 
 # Bump severity after triage
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug spec-service 15 --severity high
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug spec-service 15 --severity high
 
 # Tighten the title
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug spec-service 15 --title "Add update-bug and bug-comment commands to specs-cli"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug spec-service 15 --title "Add update-bug and bug-comment commands to specs-cli"
 
 # Hand it to someone during triage — or hand it back
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug spec-service 15 --assignee michael.dovland@awolve.ai
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug spec-service 15 --unassign
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug spec-service 15 --assignee michael.dovland@awolve.ai
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug spec-service 15 --unassign
 
 # Label it during triage
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug spec-service 15 --add-tag regression
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug spec-service 15 --tags regression,billing
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug spec-service 15 --add-tag regression
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug spec-service 15 --tags regression,billing
 
 # Record that the fix is live on a preview slot (e.g. after pushing a fix branch)
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug spec-service 15 --deployed-stage preview --deployed-url https://preview.example.com/p1
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug spec-service 15 --deployed-stage preview --deployed-url https://preview.example.com/p1
 
 # File the bug under epic E3, or take it out of its epic
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug spec-service 15 --epic E3
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py update-bug spec-service 15 --epic none
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug spec-service 15 --epic E3
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" update-bug spec-service 15 --epic none
 ```
 
 ## Notes

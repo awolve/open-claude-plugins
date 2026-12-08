@@ -11,7 +11,7 @@ Move one item in a person's order, the list `/awolve-spec:my-work` shows. The wh
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py order-move <project-id> '#N' (--now | --top | --after <project>/#M) [--person EMAIL]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" order-move <project-id> '#N' (--now | --top | --after <project>/#M) [--person EMAIL]
 ```
 
 - **`'#N'`** is the item or bug to move, in `<project-id>`. A **feature** is named by its folder name (`038-pocket-recorder`), as `my-work` prints it, never `#N`: a feature and an item can share a number, and `#N` only ever finds the item. A bare number that fits both is refused. Write `<other-project>/#N` or `<other-project>/<folder>` for another project.

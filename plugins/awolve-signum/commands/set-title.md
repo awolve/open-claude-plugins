@@ -16,7 +16,7 @@ If the user didn't provide arguments, ask:
 Then run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py set-title <feature-id> "<text>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" set-title <feature-id> "<text>"
 ```
 
 If the user refers to a feature by name (e.g. "update 002-user-roles"), resolve the project from config and local files to get the full `project-id/feature-name` ID.

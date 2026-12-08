@@ -67,7 +67,7 @@ Adapt the template — if dependencies aren't relevant, skip that section. If ph
 If the document is new (no spec_doc_id frontmatter), register it:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py create-doc <project-id> <feature-name> plan.md
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" create-doc <project-id> <feature-name> plan.md
 ```
 
 Then re-read the file to pick up the sync frontmatter. The PostToolUse hook handles pushes from here.
@@ -91,13 +91,13 @@ Otherwise create each item and link it to the feature:
 
 ```bash
 # A new epic, if chosen — read its number (E<n>) from the output:
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-create <project-id> "<feature title>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epic-create <project-id> "<feature title>"
 # Put the feature under the epic (new or existing); its items follow it:
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-set <project-id> <feature-name> E<n>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epic-set <project-id> <feature-name> E<n>
 # Each item, assigned to the person running the session unless they name someone else:
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add <project-id> "<item title>" "<one-paragraph description>" medium --assignee <your email>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-add <project-id> "<item title>" "<one-paragraph description>" medium --assignee <your email>
 # Link it — read the item number from the previous command's output:
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-update <project-id> <item-number> --feature <feature-name>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-update <project-id> <item-number> --feature <feature-name>
 ```
 
 - **An item linked to the feature takes the feature's epic**, so don't also pass `--epic E<n>` to `backlog-add` for these items — the link would replace it. `--epic E<n>` is for an item that stays unlinked.

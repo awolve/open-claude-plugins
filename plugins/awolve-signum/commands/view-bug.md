@@ -16,7 +16,7 @@ Parse the user's argument. Expected forms:
 Then run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py view-bug <project-id> <bug-number>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" view-bug <project-id> <bug-number>
 ```
 
 Add `--json` if the user asks for machine-readable output.
@@ -28,7 +28,7 @@ Most bug reports carry one. They arrive two ways — pasted inline into the desc
 **When the output reports any image or attachment, re-run with `--images` and then open the files it writes.** Do this without being asked: a screenshot is usually the clearest statement of the defect, and reasoning about a bug from its prose while a picture of it sits unopened is guesswork.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py view-bug <project-id> <bug-number> --images
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" view-bug <project-id> <bug-number> --images
 ```
 
 The files land in a temp directory and their absolute paths are printed; read them as images. Pass a directory after `--images` to choose where they go. Non-image attachments are saved too.

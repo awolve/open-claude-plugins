@@ -15,7 +15,7 @@ Gather:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py delete-bug <project-id> <bug-number>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" delete-bug <project-id> <bug-number>
 ```
 
 Always confirm with the user before deleting unless they've explicitly asked for it.

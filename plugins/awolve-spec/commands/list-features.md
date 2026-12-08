@@ -12,7 +12,7 @@ List features from Signum, with who is responsible for each.
 **One project:** if the user didn't provide a project ID, check the config for configured projects. If there's only one, use it. Otherwise ask which project.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py list-features <project-id>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" list-features <project-id>
 ```
 
 Shows feature name, status, document count, the responsible person (email, or `-` when nobody is), and a summary of the backlog items delivering it. A responsible person marked `(inactive)` has been deactivated; `(no access)` means their access to the project has ended.
@@ -20,10 +20,10 @@ Shows feature name, status, document count, the responsible person (email, or `-
 **By responsible person:** add one filter. Use this for "what am I responsible for", "what does Anna own", "which features have no owner".
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py list-features --mine
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py list-features --responsible <email>
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py list-features --unassigned
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py list-features <project-id> --responsible <email-or-name>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" list-features --mine
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" list-features --responsible <email>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" list-features --unassigned
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" list-features <project-id> --responsible <email-or-name>
 ```
 
 - With no project ID, a filter covers every project configured on this machine, grouped by project.

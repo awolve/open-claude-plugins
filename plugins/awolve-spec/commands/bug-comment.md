@@ -18,17 +18,17 @@ Bug references accept the short numeric form (with or without `#`). The body is 
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py bug-comment <project-id> <bug-number> "<body>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bug-comment <project-id> <bug-number> "<body>"
 ```
 
 Examples:
 
 ```bash
 # Attach the fix commit to the bug record
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py bug-comment spec-service 15 "Shipped in plugin v0.16.2 — commit abc1234."
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bug-comment spec-service 15 "Shipped in plugin v0.16.2 — commit abc1234."
 
 # Note that a proposed fix was reconsidered
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py bug-comment myoffice 1 "Reverted course — keeping plain-text default. Will add a stderr warning instead."
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bug-comment myoffice 1 "Reverted course — keeping plain-text default. Will add a stderr warning instead."
 ```
 
 ## Notes

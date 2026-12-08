@@ -14,7 +14,7 @@ Delete a spec document from both the local filesystem and Signum.
 If the user didn't provide a file path, ask which document to delete.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py delete-doc <file-path>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" delete-doc <file-path>
 ```
 
 This is a hard delete — the document, its version history, comments, and reviews are permanently removed.

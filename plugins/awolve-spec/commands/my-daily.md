@@ -11,7 +11,7 @@ Show the bugs and backlog items assigned to you recently, across every project y
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py my-daily [--since DATE] [--kind bug|backlog] [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" my-daily [--since DATE] [--kind bug|backlog] [--json]
 ```
 
 - Without `--since` the window is the daily mail's: from 07:00 (Stockholm time) on the previous weekday until now, so on a Monday it covers the weekend.

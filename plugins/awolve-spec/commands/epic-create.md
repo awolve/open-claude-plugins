@@ -12,7 +12,7 @@ Create an epic: a named body of work that groups features and items. It needs th
 Determine the project. If the user specifies one, use it; if exactly one project is configured, use that; otherwise ask. Ask for a title if none was given.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-create <project-id> "<title>" [--description "<text>"] [--status idea|planned|in_progress|completed|archived] [--due YYYY-MM-DD] [--owner <email>]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epic-create <project-id> "<title>" [--description "<text>"] [--status idea|planned|in_progress|completed|archived] [--due YYYY-MM-DD] [--owner <email>]
 ```
 
 - `--status` defaults to `idea`.

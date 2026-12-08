@@ -15,7 +15,7 @@ Gather:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py list-attachments <feature|bug|backlog> <entity-uuid>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" list-attachments <feature|bug|backlog> <entity-uuid>
 ```
 
 Pass `--json` for raw output.

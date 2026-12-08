@@ -12,7 +12,7 @@ Show which phase a project is in. A phase is a named stretch of time the project
 Determine the project. If the user specifies one, use it; if exactly one project is configured, use that; otherwise ask.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py phase <project-id> [--all] [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" phase <project-id> [--all] [--json]
 ```
 
 - Without flags: the current phase(s) and their dates, or that there is none today.

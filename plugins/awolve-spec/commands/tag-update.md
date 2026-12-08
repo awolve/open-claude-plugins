@@ -11,7 +11,7 @@ Edit a tag. Everything it is already applied to keeps it — the tag row is the 
 Determine the project (explicit argument, the single configured project, or ask). The tag can be named by slug, display name, or id.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-update <project-id> <tag> [--name N] [--color C] [--description D] [--force]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-update <project-id> <tag> [--name N] [--color C] [--description D] [--force]
 ```
 
 At least one of `--name`, `--color`, `--description` is required. Colours: `slate`, `blue`, `teal`, `green`, `amber`, `orange`, `red`, `pink`, `violet`.
@@ -20,13 +20,13 @@ At least one of `--name`, `--color`, `--description` is required. Colours: `slat
 
 ```bash
 # Fix a typo everywhere at once
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-update spec-service fronted --name "Frontend"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-update spec-service fronted --name "Frontend"
 
 # Make the urgent one look urgent
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-update spec-service regression --color red
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-update spec-service regression --color red
 
 # Say what it means
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-update spec-service spike --description "Timeboxed investigation, not a commitment"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-update spec-service spike --description "Timeboxed investigation, not a commitment"
 ```
 
 ## Notes

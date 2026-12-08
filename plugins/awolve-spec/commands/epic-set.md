@@ -10,7 +10,7 @@ Move a feature or a backlog item under an epic (`E<n>`), or out of any epic (`no
 ## Instructions
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-set <project-id> <target> <E<n> | none>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epic-set <project-id> <target> <E<n> | none>
 ```
 
 `<target>` is either:
@@ -23,13 +23,13 @@ Examples:
 
 ```bash
 # Feature 019 and every item delivering it go under E3
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-set my-project 019 E3
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epic-set my-project 019 E3
 
 # Item #142 directly under E2
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-set my-project '#142' E2
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epic-set my-project '#142' E2
 
 # Take feature 019 out of its epic
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py epic-set my-project 019 none
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" epic-set my-project 019 none
 ```
 
 ## Rules the service enforces

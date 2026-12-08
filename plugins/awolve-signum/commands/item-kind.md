@@ -24,7 +24,7 @@ Changing to `bug` needs a description; if the item has none, the command says so
 Then run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py item-kind <project-id> <number> <kind> [--bug]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" item-kind <project-id> <number> <kind> [--bug]
 ```
 
 Report the change, including the status move if the output shows one.

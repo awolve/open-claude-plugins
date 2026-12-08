@@ -3,15 +3,22 @@ Authentication for Awolve Signum.
 
 Supports two auth methods:
 1. Azure CLI (Awolve users) — auto-refreshes token on each request, never expires
-2. Stored API key (external users) — long-lived, stored in ~/.claude-specs/auth.json
+2. Stored API key (external users) — long-lived, stored in the login file
 
-Config stored in ~/.claude-specs/auth.json:
+The login file:
 {
     "method": "azure-cli" | "api-key",
     "service_url": "https://specs.awolve.ai",
     "email": "user@awolve.ai",
     "api_key": "..." (only for api-key method)
 }
+
+Where it lives: ~/.claude-specs/auth.json for the default Claude config folder
+(~/.claude, or CLAUDE_CONFIG_DIR unset). A session started with CLAUDE_CONFIG_DIR
+set to another folder, which is how a second Claude account runs on one machine,
+keeps its own at $CLAUDE_CONFIG_DIR/signum/auth.json, so a login in one account
+never changes who another account's sessions are. The first time such a folder is
+used it starts from a copy of the default file.
 """
 
 import json
@@ -20,26 +27,72 @@ import subprocess
 import sys
 
 AUTH_DIR = os.path.expanduser("~/.claude-specs")
-AUTH_FILE = os.path.join(AUTH_DIR, "auth.json")
+AUTH_FILE = os.path.join(AUTH_DIR, "auth.json")  # the default config folder's login
+DEFAULT_SERVICE_URL = "https://specs.awolve.ai"
+
+
+def _own_config_dir():
+    """The Claude config folder this session runs in, when it is not the default one.
+
+    Returns None for the default folder (CLAUDE_CONFIG_DIR unset, or ~/.claude).
+    """
+    raw = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
+    if not raw:
+        return None
+    path = os.path.realpath(os.path.expanduser(raw))
+    if path == os.path.realpath(os.path.expanduser("~/.claude")):
+        return None
+    return path
+
+
+def auth_file():
+    """The login file this session reads and writes."""
+    own = _own_config_dir()
+    if own:
+        return os.path.join(own, "signum", "auth.json")
+    return AUTH_FILE
+
+
+def _load(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (json.JSONDecodeError, IOError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _read_auth():
-    """Read stored auth config. Returns dict or empty dict."""
-    if not os.path.isfile(AUTH_FILE):
+    """Read stored auth config. Returns dict or empty dict.
+
+    A config folder with no login file of its own starts from a copy of the
+    default one, so a machine that was logged in before logins were kept apart
+    stays logged in. From then on the two files change separately.
+    """
+    path = auth_file()
+    if os.path.isfile(path):
+        return _load(path)
+    if path == AUTH_FILE or not os.path.isfile(AUTH_FILE):
         return {}
-    try:
-        with open(AUTH_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (json.JSONDecodeError, IOError):
-        return {}
+    data = _load(AUTH_FILE)
+    if data:
+        try:
+            _write_auth(data)
+        except OSError:
+            pass  # read-only config folder: use the default login as it is
+    return data
 
 
 def _write_auth(data):
-    """Write auth config to disk."""
-    os.makedirs(AUTH_DIR, mode=0o700, exist_ok=True)
-    with open(AUTH_FILE, "w", encoding="utf-8") as f:
+    """Write auth config to disk, whole or not at all."""
+    path = auth_file()
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
-    os.chmod(AUTH_FILE, 0o600)
+    os.replace(tmp, path)
+    os.chmod(path, 0o600)
 
 
 def _get_azure_token():
@@ -154,6 +207,27 @@ def _verify_token(token, service_url):
         return False
 
 
+def _whoami(headers, service_url):
+    """Ask the service who these credentials are.
+
+    Returns ("ok", {"email", "name", "userType"}), ("rejected", None) when the
+    service refuses them, or ("unreachable", None).
+    """
+    import urllib.request
+    import urllib.error
+    try:
+        req = urllib.request.Request(f"{service_url}/api/auth/me", headers=headers)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            me = json.loads(resp.read().decode("utf-8"))
+        if isinstance(me, dict) and me.get("email"):
+            return "ok", me
+        return "unreachable", None
+    except urllib.error.HTTPError as e:
+        return ("rejected" if e.code in (401, 403) else "unreachable"), None
+    except Exception:
+        return "unreachable", None
+
+
 def login_azure(service_url=None):
     """Set up Azure CLI auth method. Tries alternate Azure config first, then default."""
     token, env_name = _get_azure_token()
@@ -162,7 +236,7 @@ def login_azure(service_url=None):
         print("Signum: run 'az login' first", file=sys.stderr)
         return False
 
-    url = service_url or _read_auth().get("service_url", "https://specs.awolve.ai")
+    url = service_url or _read_auth().get("service_url", DEFAULT_SERVICE_URL)
 
     # Verify the token works against Signum
     if not _verify_token(token, url):
@@ -174,13 +248,13 @@ def login_azure(service_url=None):
 
     email = _get_azure_email() or "unknown"
 
-    data = _read_auth()
-    data["method"] = "azure-cli"
-    data["email"] = email
-    data["service_url"] = url
-    data["azure_env"] = env_name
-    data.pop("api_key", None)
-    _write_auth(data)
+    # A new login replaces the file: nothing of the previous one is kept.
+    _write_auth({
+        "method": "azure-cli",
+        "email": email,
+        "service_url": url,
+        "azure_env": env_name,
+    })
     print(f"Signum: logged in as {email} (Azure CLI, env: {env_name} — token auto-refreshes)")
     return True
 
@@ -219,17 +293,19 @@ def login_apikey(api_key=None, email=None, service_url=None, from_clipboard=Fals
         print("Signum: invalid key — must start with sk_", file=sys.stderr)
         return False
 
-    url = service_url or _read_auth().get("service_url", "https://specs.awolve.ai")
+    url = service_url or _read_auth().get("service_url", DEFAULT_SERVICE_URL)
 
     # Verify the key works before saving
     if not _verify_token(api_key, url):
         print(f"Signum: API key rejected by {url} — check the key and try again", file=sys.stderr)
         return False
 
-    data = _read_auth()
-    data["method"] = "api-key"
-    data["api_key"] = api_key
-    data["service_url"] = url
+    # The email is the one the service gives for this key. A new login replaces
+    # the file, so an earlier login's email never stays behind.
+    _, me = _whoami({"Authorization": f"Bearer {api_key}"}, url)
+    data = {"method": "api-key", "api_key": api_key, "service_url": url}
+    if me:
+        data["email"] = me["email"]
     _write_auth(data)
 
     # Clear clipboard if we read from it
@@ -239,7 +315,8 @@ def login_apikey(api_key=None, email=None, service_url=None, from_clipboard=Fals
         except (FileNotFoundError, subprocess.TimeoutExpired):
             pass
 
-    print("Signum: logged in (API key)")
+    who = f" as {data['email']}" if data.get("email") else ""
+    print(f"Signum: logged in{who} (API key)")
     return True
 
 
@@ -250,32 +327,60 @@ def login(token, email=None, service_url=None):
 
 def logout():
     """Remove stored credentials."""
-    if os.path.isfile(AUTH_FILE):
-        os.remove(AUTH_FILE)
+    path = auth_file()
+    if path != AUTH_FILE:
+        # Keep an empty file: without one, this config folder would start again
+        # from a copy of the default login.
+        _write_auth({})
+    elif os.path.isfile(path):
+        os.remove(path)
     print("Signum: logged out")
 
 
 def status():
-    """Print current auth status."""
+    """Print current auth status: who the service says we are, and the login file read."""
     data = _read_auth()
     method = data.get("method")
+    url = data.get("service_url") or DEFAULT_SERVICE_URL
 
     if method == "azure-cli":
-        email = data.get("email", "unknown")
-        url = data.get("service_url", "default")
         env_name = data.get("azure_env", "default")
         token, _ = _get_azure_token()
-        if token:
-            print(f"Signum: authenticated as {email} via Azure CLI, env: {env_name} ({url})")
-            print(f"Signum: token auto-refreshes — no expiry")
-        else:
+        if not token:
             print(f"Signum: Azure CLI configured (env: {env_name}) but token unavailable — run 'az login'")
+        else:
+            email = _status_email(data, {"Authorization": f"Bearer {token}"}, url)
+            if email:
+                print(f"Signum: authenticated as {email} via Azure CLI, env: {env_name} ({url})")
+                print(f"Signum: token auto-refreshes — no expiry")
     elif method == "api-key":
-        email = data.get("email", "unknown")
-        url = data.get("service_url", "default")
-        print(f"Signum: authenticated as {email} via API key ({url})")
+        email = _status_email(data, {"Authorization": f"Bearer {data.get('api_key', '')}"}, url)
+        if email:
+            print(f"Signum: authenticated as {email} via API key ({url})")
     else:
         print("Signum: not authenticated — run /awolve-spec:login")
+    print(f"Signum: login file: {auth_file()}")
+
+
+def _status_email(data, headers, url):
+    """The email to show in status, from the service. None when it refused the login.
+
+    Corrects the stored email when it differs. If the service can't be reached,
+    the stored email is shown and marked as such.
+    """
+    state, me = _whoami(headers, url)
+    if state == "rejected":
+        print(f"Signum: the stored login was rejected by {url} — run /awolve-spec:login")
+        return None
+    if state == "ok":
+        if me["email"] != data.get("email"):
+            try:
+                _write_auth({**data, "email": me["email"]})
+            except OSError:
+                pass
+        kind = me.get("userType")
+        return f"{me['email']} ({kind} user)" if kind == "external" else me["email"]
+    return f"{data.get('email', 'unknown')} (stored; {url} did not answer)"
 
 
 if __name__ == "__main__":

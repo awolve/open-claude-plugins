@@ -16,35 +16,35 @@ Ask the user for:
 - **Priority** (optional, default: `medium`) — `low`, `medium`, or `high`
 - **Epic** (optional) — if the user names an epic to file it under ("under E3", "in the onboarding epic"), pass `--epic E<n>`. `/awolve-signum:epics` lists them with their numbers.
 - **Parent item** (optional) — if the user references an existing item to nest this under ("as a sub-item of #4"), pass `--parent <id-or-#N>`. A sub-item takes its parent's epic, so `--parent` and `--epic` don't combine.
-- **Assignee** (defaults to the person running the session) — an item created in a session is theirs unless they say otherwise, so pass `--assignee <their email>` every time. Their email is the one `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/auth.py status` prints as `authenticated as …`. If the user names someone else ("assign it to Michael"), use that person's email instead. Leave the flag off only when they ask for it unassigned, or the login is an API key with no person behind it.
+- **Assignee** (defaults to the person running the session) — an item created in a session is theirs unless they say otherwise, so pass `--assignee <their email>` every time. Their email is the one `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" status` prints as `authenticated as …`. If the user names someone else ("assign it to Michael"), use that person's email instead. Leave the flag off only when they ask for it unassigned, or the login is an API key with no person behind it.
 - **Tags** (optional) — if the user labels it ("this is a billing thing"), pass `--tags billing` (comma-separated for several). The tags must already exist on the project; run `/awolve-signum:tags` to see them and `/awolve-signum:tag-create` to coin one first.
 
 Then run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add <project-id> "<title>" "<description>" <priority> --assignee <email> [--parent <id-or-#N> | --epic E<n>] [--tags a,b]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-add <project-id> "<title>" "<description>" <priority> --assignee <email> [--parent <id-or-#N> | --epic E<n>] [--tags a,b]
 ```
 
 Examples (each assigned to the session's person, as above; the address is a placeholder):
 
 ```bash
 # Top-level item, yours
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add my-project "Improve onboarding" "" high --assignee you@example.com
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-add my-project "Improve onboarding" "" high --assignee you@example.com
 
 # Filed directly under epic E3
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add my-project "Welcome screen copy" "" medium --assignee you@example.com --epic E3
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-add my-project "Welcome screen copy" "" medium --assignee you@example.com --epic E3
 
 # Sub-item of item #4
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add my-project "Welcome screen copy" "" medium --assignee you@example.com --parent 4
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-add my-project "Welcome screen copy" "" medium --assignee you@example.com --parent 4
 
 # For someone the user named
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add my-project "Welcome screen copy" "" medium --assignee colleague@example.com
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-add my-project "Welcome screen copy" "" medium --assignee colleague@example.com
 
 # Labelled on creation (the tags must already exist)
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add my-project "Welcome screen copy" "" medium --assignee you@example.com --tags onboarding,"Needs UX"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-add my-project "Welcome screen copy" "" medium --assignee you@example.com --tags onboarding,"Needs UX"
 
 # Unassigned, only because the user asked for that
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-add my-project "Someday: dark mode" "" low
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-add my-project "Someday: dark mode" "" low
 ```
 
 `--assignee` takes an email. The person must be able to see the project — internal Awolve users always can; external users need project access first, or the create fails with `assignee_no_access`. Assignment can also be added later with `/awolve-signum:backlog-update --assignee`.

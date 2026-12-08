@@ -12,11 +12,11 @@ Plan work into a deadline. A piece of work is in at most one deadline, so work a
 Determine the project as usual, and name the deadline by its name or id. Then give exactly one of:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py milestone-add <project-id> <deadline-name-or-id> --epic E3
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py milestone-add <project-id> <deadline-name-or-id> --feature <feature-name>
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py milestone-add <project-id> <deadline-name-or-id> --items 12,15
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py milestone-add <project-id> <deadline-name-or-id> --epic-items E3
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py milestone-add <project-id> <deadline-name-or-id> --feature-items <feature-name>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" milestone-add <project-id> <deadline-name-or-id> --epic E3
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" milestone-add <project-id> <deadline-name-or-id> --feature <feature-name>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" milestone-add <project-id> <deadline-name-or-id> --items 12,15
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" milestone-add <project-id> <deadline-name-or-id> --epic-items E3
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" milestone-add <project-id> <deadline-name-or-id> --feature-items <feature-name>
 ```
 
 - `--epic` and `--feature` plan the epic or feature **itself** into the deadline. This works before any items exist. Its items follow it unless they have a deadline of their own, and so do items added later. A feature with no deadline of its own follows its epic's.

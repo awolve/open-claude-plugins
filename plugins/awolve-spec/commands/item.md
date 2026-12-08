@@ -20,7 +20,7 @@ A bug keeps the number it had as a bug in every bug command (`/awolve-spec:view-
 Then run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py item <project-id> <number> [--bug] [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" item <project-id> <number> [--bug] [--json]
 ```
 
 Show the result. For a bug, the `bug:` line is its bug number; mention both numbers when you refer to it. For a bug's screenshots, use `/awolve-spec:view-bug` with its bug number and `--images`.

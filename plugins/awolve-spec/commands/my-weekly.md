@@ -11,7 +11,7 @@ Show every open bug and backlog item assigned to you, and every open feature you
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py my-weekly [--json]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" my-weekly [--json]
 ```
 
 - **`--json`** — the service's rows (`projectName`, `kind`, `number`, `title`, `rank`, `status`, `dueDate`, `overdue`, `url`). `kind` is `feature`, `bug` or `backlog`; a feature's `rank` is empty and its `id` is the feature name. For tooling; never scrape the text layout.

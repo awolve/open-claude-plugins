@@ -11,7 +11,7 @@ Retire a tag from a project's vocabulary.
 Determine the project (explicit argument, the single configured project, or ask). The tag can be named by slug, display name, or id.
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-delete <project-id> <tag> [--force]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-delete <project-id> <tag> [--force]
 ```
 
 A tag nothing uses deletes immediately. A tag **in use** refuses and tells you how many items carry it:
@@ -26,10 +26,10 @@ Show that count to the user and get an explicit go-ahead before re-running with 
 
 ```bash
 # Clean up an unused tag
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-delete spec-service spike
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-delete spec-service spike
 
 # You checked the count and meant it
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py tag-delete spec-service billing --force
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" tag-delete spec-service billing --force
 ```
 
 ## Notes

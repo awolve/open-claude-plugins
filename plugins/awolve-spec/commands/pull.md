@@ -11,7 +11,7 @@ Pull the latest spec documents from Awolve Signum.
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py pull
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" pull
 ```
 
 If the user is not authenticated, tell them to run `/awolve-spec:login` first.

@@ -16,10 +16,10 @@ If the user didn't provide arguments, ask:
 Then run one of:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py feature-tags <feature-id> --add-tag <tag>     # repeatable
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py feature-tags <feature-id> --remove-tag <tag>  # repeatable
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py feature-tags <feature-id> --tags a,b          # replaces the set
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py feature-tags <feature-id> --clear-tags
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" feature-tags <feature-id> --add-tag <tag>     # repeatable
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" feature-tags <feature-id> --remove-tag <tag>  # repeatable
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" feature-tags <feature-id> --tags a,b          # replaces the set
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" feature-tags <feature-id> --clear-tags
 ```
 
 If the user refers to a feature by name, resolve the project from config and local files to get the full `project-id/feature-name` ID. `/awolve-spec:tags <project-id>` lists the tags that exist.

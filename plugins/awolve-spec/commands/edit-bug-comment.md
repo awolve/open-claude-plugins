@@ -18,14 +18,14 @@ Bug references accept the short numeric form (with or without `#`). The comment 
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py edit-bug-comment <project-id> <bug-number> <comment-id> "<body>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" edit-bug-comment <project-id> <bug-number> <comment-id> "<body>"
 ```
 
 Examples:
 
 ```bash
 # Fix a typo in a resolution note
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py edit-bug-comment spec-service 15 7f5d… "Shipped in awolve-spec v0.16.3 — commit abc1234."
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" edit-bug-comment spec-service 15 7f5d… "Shipped in awolve-spec v0.16.3 — commit abc1234."
 ```
 
 ## Notes

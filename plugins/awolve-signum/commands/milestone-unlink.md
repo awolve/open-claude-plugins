@@ -10,7 +10,7 @@ Remove a link made with `/awolve-signum:milestone-link`. Only the link goes; bot
 ## Instructions
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py milestone-unlink <programme-id> "<programme deadline>" <project-id>:"<member deadline>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" milestone-unlink <programme-id> "<programme deadline>" <project-id>:"<member deadline>"
 ```
 
 Removing a link that is not there changes nothing.

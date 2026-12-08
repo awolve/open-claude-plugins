@@ -13,7 +13,7 @@ Parse `<project> <user-ref> <key>` where `<key>` is the key id, a prefix of the 
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py feedback-key-revoke <project-id> <user-ref> <key-id-or-prefix>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" feedback-key-revoke <project-id> <user-ref> <key-id-or-prefix>
 ```
 
 If the reference matches more than one key the command lists them and stops; use the id.

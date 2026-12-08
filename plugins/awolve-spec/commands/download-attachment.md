@@ -15,7 +15,7 @@ Gather:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py download-attachment <attachment-id> <out-path>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" download-attachment <attachment-id> <out-path>
 ```
 
 The command prints the byte count and final path on success.

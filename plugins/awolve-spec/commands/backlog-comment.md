@@ -16,7 +16,7 @@ Gather:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py backlog-comment <project-id> <item-id-or-#N> "<body>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-comment <project-id> <item-id-or-#N> "<body>"
 ```
 
 The command prints the new comment id on success.

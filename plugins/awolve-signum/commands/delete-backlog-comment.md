@@ -16,7 +16,7 @@ Gather:
 Run:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py delete-backlog-comment <project-id> <item-id-or-#N> <comment-id>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" delete-backlog-comment <project-id> <item-id-or-#N> <comment-id>
 ```
 
 This is a hard delete and audited on the server.
