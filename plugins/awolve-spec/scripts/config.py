@@ -153,6 +153,51 @@ def read_config():
     return None
 
 
+NO_CONFIG_HELP = (
+    "Signum: no config found. This command works on local spec files, so it needs "
+    "to know where they are.\n"
+    "Create .claude/specs.md (shared) or .claude/specs.local.md (personal) in the "
+    "project folder:\n"
+    "  ---\n"
+    "  service_url: https://specs.awolve.ai\n"
+    "  projects:\n"
+    "    - id: my-project\n"
+    "      path: ./specs\n"
+    "  ---"
+)
+
+
+def read_api_config():
+    """Config for a command that only talks to the service.
+
+    The local config when there is one. Without one, a stand-in built from the
+    login: such a command needs the service URL and the project id it was given,
+    nothing local. The stand-in has no projects and `implicit: True`.
+    """
+    cfg = read_config()
+    if cfg:
+        return cfg
+    import auth
+    stored = auth.get_auth() or {}
+    return {
+        "service_url": (stored.get("service_url") or DEFAULT_SERVICE_URL).rstrip("/"),
+        "projects": [],
+        "project_root": None,
+        "implicit": True,
+    }
+
+
+def api_projects(config, project_id):
+    """The configured projects matching project_id, for a command that only talks to the service.
+
+    Without a local config any project id is taken as given: the service decides
+    whether the caller may see it.
+    """
+    if config.get("implicit"):
+        return [{"id": project_id, "path": None}] if project_id else []
+    return [p for p in config["projects"] if p["id"] == project_id]
+
+
 def find_project_for_file(config, file_path):
     """Given a file path, find which project it belongs to (if any)."""
     file_abs = os.path.abspath(file_path)

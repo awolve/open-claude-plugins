@@ -605,7 +605,7 @@ def resolve_doc_id(file_path):
     Returns (cfg, headers, service_url, doc_id, project_id, feature_name, filename).
     Exits on error.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -676,7 +676,7 @@ def resolve_doc_id(file_path):
 
 def _init_and_auth():
     """Common init: read config, get auth headers. Returns (cfg, headers, service_url)."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -718,7 +718,7 @@ def _suggestion_service():
     """(headers, service_url, cfg) or exit."""
     cfg = config.read_config()
     if not cfg:
-        print("Signum: no config found — create .claude/specs.md or .claude/specs.local.md", file=sys.stderr)
+        print(config.NO_CONFIG_HELP, file=sys.stderr)
         sys.exit(1)
     headers = auth.get_headers()
     if not headers:
@@ -1764,7 +1764,7 @@ def pull(project_filter=None, quiet=False, delete_mode="trash", force_full=False
     cfg = config.read_config()
     if not cfg:
         if not quiet:
-            print("Signum: no config found — create .claude/specs.md or .claude/specs.local.md", file=sys.stderr)
+            print(config.NO_CONFIG_HELP, file=sys.stderr)
         sys.exit(1)
 
     headers = auth.get_headers()
@@ -1942,7 +1942,7 @@ def specs_log(
     """
     cfg = config.read_config()
     if not cfg:
-        print("Signum: no config found — create .claude/specs.md or .claude/specs.local.md", file=sys.stderr)
+        print(config.NO_CONFIG_HELP, file=sys.stderr)
         sys.exit(1)
 
     headers = auth.get_headers()
@@ -2276,7 +2276,7 @@ def push(file_path, base_version_override=None):
     """
     cfg = config.read_config()
     if not cfg:
-        print("Signum: no config found — create .claude/specs.md or .claude/specs.local.md", file=sys.stderr)
+        print(config.NO_CONFIG_HELP, file=sys.stderr)
         sys.exit(1)
 
     headers = auth.get_headers()
@@ -2528,7 +2528,7 @@ def cleanup_synced_tree(dry_run=False, include_venv=False):
     """
     cfg = config.read_config()
     if not cfg:
-        print("Signum: no config found", file=sys.stderr)
+        print(config.NO_CONFIG_HELP, file=sys.stderr)
         sys.exit(1)
 
     # Roots: every configured specs path; with --include-venv also the wider
@@ -2606,7 +2606,7 @@ def show_status():
     """Show sync status of all configured projects."""
     cfg = config.read_config()
     if not cfg:
-        print("Signum: no config found — create .claude/specs.md or .claude/specs.local.md — create .claude/specs.md (shared) or .claude/specs.local.md (personal)", file=sys.stderr)
+        print(config.NO_CONFIG_HELP, file=sys.stderr)
         sys.exit(1)
 
     print(f"Signum: {len(cfg['projects'])} project(s) configured")
@@ -3322,7 +3322,7 @@ def set_status(identifier, new_status):
     - A document UUID (spec_doc_id from frontmatter)
     - A local file path (reads doc_id from frontmatter)
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -3542,7 +3542,7 @@ def _print_tag_suggestions(payload, prefix="  "):
 
 def _require_config_and_auth():
     """Config + auth headers, or exit. Every tag command starts with this."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -3764,7 +3764,7 @@ def _my_assignments(path, params=None):
     every project the caller can open, not only the projects in local config.
     """
     import urllib.parse
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -3871,7 +3871,7 @@ def _work_order(method, path, params=None, body=None):
     the first is their Now. Returns (status_code, parsed_body).
     """
     import urllib.parse
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -4017,7 +4017,7 @@ def list_bugs(project_id=None, assignee_filter=None, tag_filters=None, untagged=
     server-side, like every other filter in this CLI — the list is already in
     hand, and the service has no tag query parameter by design.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -4030,8 +4030,11 @@ def list_bugs(project_id=None, assignee_filter=None, tag_filters=None, untagged=
     service_url = cfg["service_url"]
     projects = cfg["projects"]
 
+    if not project_id and cfg.get("implicit"):
+        print("Signum: give a project id — there is no local config to take a list of projects from", file=sys.stderr)
+        sys.exit(1)
     if project_id:
-        projects = [p for p in projects if p["id"] == project_id]
+        projects = config.api_projects(cfg, project_id)
         if not projects:
             print(f"Signum: project '{project_id}' not in config", file=sys.stderr)
             sys.exit(1)
@@ -4221,7 +4224,7 @@ def _bug_attachments(bug_id):
     """
     if not bug_id:
         return []
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     headers = auth.get_headers()
     if not cfg or not headers:
         return []
@@ -4321,7 +4324,7 @@ def bug_report(project_id, date_from, date_to, as_json=False):
     Every item that was a bug when it was filed in the period, including bugs
     later turned into other kinds. Times are calendar time from filing.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -4402,7 +4405,7 @@ def bug_report(project_id, date_from, date_to, as_json=False):
 
 def view_bug(project_id, bug_number, as_json=False, save_images=False, images_dir=None):
     """Show full details for a single bug by its short number."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -4413,7 +4416,7 @@ def view_bug(project_id, bug_number, as_json=False, save_images=False, images_di
         sys.exit(1)
 
     service_url = cfg["service_url"]
-    projects = [p for p in cfg["projects"] if p["id"] == project_id]
+    projects = config.api_projects(cfg, project_id)
     if not projects:
         print(f"Signum: project '{project_id}' not in config", file=sys.stderr)
         sys.exit(1)
@@ -4535,7 +4538,7 @@ def set_bug_status(project_id, bug_number, status):
         print(f"Signum: invalid status '{status}'. Valid: {', '.join(accepted_statuses('bug'))}", file=sys.stderr)
         sys.exit(1)
 
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -4546,7 +4549,7 @@ def set_bug_status(project_id, bug_number, status):
         sys.exit(1)
 
     service_url = cfg["service_url"]
-    projects = [p for p in cfg["projects"] if p["id"] == project_id]
+    projects = config.api_projects(cfg, project_id)
     if not projects:
         print(f"Signum: project '{project_id}' not in config", file=sys.stderr)
         sys.exit(1)
@@ -4588,7 +4591,7 @@ def _resolve_bug(project_id, bug_number):
     Exits with a helpful error if config/auth/project/number are wrong or the bug
     is missing. Used by every bug command that takes a `#N` argument.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -4599,7 +4602,7 @@ def _resolve_bug(project_id, bug_number):
         sys.exit(1)
 
     service_url = cfg["service_url"]
-    projects = [p for p in cfg["projects"] if p["id"] == project_id]
+    projects = config.api_projects(cfg, project_id)
     if not projects:
         print(f"Signum: project '{project_id}' not in config", file=sys.stderr)
         sys.exit(1)
@@ -4869,7 +4872,7 @@ def list_backlog(project_id=None, view="tree", status_filter=None, priority_filt
     server-side because "today" belongs to whoever is looking, and spec 027's
     tags (slugs or names, OR-ed; `untagged` ORs in the unlabelled).
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -4882,8 +4885,11 @@ def list_backlog(project_id=None, view="tree", status_filter=None, priority_filt
     service_url = cfg["service_url"]
     projects = cfg["projects"]
 
+    if not project_id and cfg.get("implicit"):
+        print("Signum: give a project id — there is no local config to take a list of projects from", file=sys.stderr)
+        sys.exit(1)
     if project_id:
-        projects = [p for p in projects if p["id"] == project_id]
+        projects = config.api_projects(cfg, project_id)
         if not projects:
             print(f"Signum: project '{project_id}' not in config", file=sys.stderr)
             sys.exit(1)
@@ -5478,7 +5484,7 @@ def view_backlog(project_id, ref, as_json=False):
     full description — that's what this command surfaces, along with
     parent, children (for epics), and comments.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -5489,7 +5495,7 @@ def view_backlog(project_id, ref, as_json=False):
         sys.exit(1)
 
     service_url = cfg["service_url"]
-    projects = [p for p in cfg["projects"] if p["id"] == project_id]
+    projects = config.api_projects(cfg, project_id)
     if not projects:
         print(f"Signum: project '{project_id}' not in config", file=sys.stderr)
         sys.exit(1)
@@ -5639,7 +5645,7 @@ def _require_comment_body(body_text, command):
 def add_backlog_comment(project_id, ref, body_text):
     """Add a comment to a backlog item."""
     _require_comment_body(body_text, "backlog-comment")
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -5674,7 +5680,7 @@ def depend_backlog(project_id, ref, on_ref, remove=False):
     (or back off it) in the same transaction. This end only resolves the two
     references and reports what the service decided.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -5749,7 +5755,7 @@ def depend_backlog(project_id, ref, on_ref, remove=False):
 def list_backlog_comments(project_id, ref, as_json=False):
     """List comments on a backlog item. Uses the by-number endpoint which
     already returns embedded comments — saves a round trip."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -5787,7 +5793,7 @@ def edit_backlog_comment(project_id, ref, comment_id, body_text):
     """Edit a comment on a backlog item. Author only on the server."""
     _require_comment_body(body_text, "edit-backlog-comment")
 
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -5832,7 +5838,7 @@ def edit_backlog_comment(project_id, ref, comment_id, body_text):
 
 def delete_backlog_comment(project_id, ref, comment_id):
     """Delete a comment from a backlog item."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -5866,7 +5872,7 @@ def delete_backlog_comment(project_id, ref, comment_id):
 
 def restore_backlog(project_id, ref):
     """Restore a soft-deleted backlog item (internal users only)."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -5900,7 +5906,7 @@ def create_backlog_item(project_id, title, description=None, priority="medium", 
     `tags` (spec 027) is a list of existing tag slugs or names; coining a new
     tag is a separate, permission-gated act, so an unknown name fails here
     rather than quietly growing the project's vocabulary."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -5995,7 +6001,7 @@ def create_backlog_item(project_id, title, description=None, priority="medium", 
 
 def set_backlog_parent(project_id, item_ref, parent_ref):
     """Set or clear the parent of a backlog item. parent_ref of 'none' clears."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -6063,7 +6069,7 @@ def update_backlog_item(project_id, item_ref, fields, tag_edit=None):
         print("Signum: nothing to update — pass at least one of --title/--description/--priority/--status/--assignee/--unassign/--feature/--clear-feature/--milestone/--unmilestone", file=sys.stderr)
         sys.exit(1)
 
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -6162,7 +6168,7 @@ def _check_feature_took(body, requested):
 
 def _epic_cli_context(project_id):
     """(headers, service_url) for an epic command, or exit with the reason."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -6949,7 +6955,7 @@ def _resolve_milestone_for_item(project_id, ref):
 
 def delete_backlog_item(project_id, item_ref):
     """Soft-delete a backlog item. The server cascades to active children."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -7012,7 +7018,7 @@ def _embed_images(description, image_paths):
 
 def create_bug(project_id, title, description, severity="medium", image_paths=None, tags=None):
     """Create a bug report, optionally with attached images and tags (spec 027)."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -7144,8 +7150,11 @@ def list_items(project_id=None, kinds=None, state=None, source=None, include_all
             sys.exit(1)
 
     projects = cfg["projects"]
+    if not project_id and cfg.get("implicit"):
+        print("Signum: give a project id — there is no local config to take a list of projects from", file=sys.stderr)
+        sys.exit(1)
     if project_id:
-        projects = [p for p in projects if p["id"] == project_id]
+        projects = config.api_projects(cfg, project_id)
         if not projects:
             print(f"Signum: project '{project_id}' not in config", file=sys.stderr)
             sys.exit(1)
@@ -7292,13 +7301,16 @@ def _find_project(cfg, project_id):
     for proj in cfg["projects"]:
         if proj["id"] == project_id:
             return proj
-    print(f"Signum: project '{project_id}' not in config", file=sys.stderr)
+    if cfg.get("implicit"):
+        print(config.NO_CONFIG_HELP, file=sys.stderr)
+    else:
+        print(f"Signum: project '{project_id}' not in config", file=sys.stderr)
     sys.exit(1)
 
 
 def set_description(feature_id, description):
     """Set or clear a feature's shortDescription. Pass "" to clear."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -7343,7 +7355,7 @@ def set_title(feature_id, title):
         print("Signum: title must be non-empty (use rename-feature to change the slug)", file=sys.stderr)
         sys.exit(1)
 
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -7513,7 +7525,7 @@ def _filter_by_responsible(features, kind, value=None):
 
 def set_responsible(feature_id, email):
     """Set (email) or clear (None) the person responsible for a feature."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -7620,7 +7632,7 @@ def create_feature_from_item(project_id, item_ref, name=None, initial_status="sp
     delivers a feature rather than making a second one, and refuses an epic —
     an epic is backlog structure and ships nothing itself.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -7667,7 +7679,7 @@ def create_feature(project_id, name, initial_status="specifying", description=No
     `responsible` (spec 048) is an email sent in the POST body, so the feature
     is created with its owner in one call rather than POST then PATCH.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -7823,7 +7835,7 @@ def _mockup_placeholder(title):
 
 def create_document(project_id, feature_name, filename):
     """Add a document to an existing feature (`<name>.md` or `mockups/<name>.html`)."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -7925,7 +7937,7 @@ def _derive_title(slug):
 
 def rename_feature(project_id, old_name, new_name, title_override=None):
     """Rename a feature folder and update the service (name + title)."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8053,7 +8065,7 @@ def _refuse_if_ambiguous_doc_id(file_path, abs_path, doc_id, verb):
 
 def rename_document(file_path, new_filename):
     """Rename a document file and update the service."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8117,7 +8129,7 @@ def rename_document(file_path, new_filename):
 
 def delete_document(file_path):
     """Delete a document from filesystem and service."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8167,7 +8179,7 @@ def delete_document(file_path):
 
 def delete_feature(project_id, feature_name):
     """Delete a feature and all its documents."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8210,7 +8222,7 @@ def delete_feature(project_id, feature_name):
 
 def list_docs(project_id, feature_name):
     """List all documents in a feature."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8288,7 +8300,7 @@ def feature_snapshot(project_id, feature_name, as_json=False):
     included, for those pollers. The printed form shows the feature's shared
     state, as the portal and `list-features` do.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8357,7 +8369,7 @@ def list_features(project_id, responsible=None, include_all=False):
         # be missing or typed by hand. Ask the cross-project list and keep
         # this project.
         return _list_mine_in_project(project_id, include_all)
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8526,7 +8538,7 @@ def _portal_features(service_url, headers, responsible, include_all):
 
 def _list_mine_in_project(project_id, include_all=False):
     """`list-features <project> --mine`: the cross-project list, this project only."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8556,7 +8568,7 @@ def list_features_across(responsible, include_all=False):
     this machine's config are kept — the same sweep `backlog` and `bugs` do
     with no project id, without one request per project.
     """
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8567,7 +8579,8 @@ def list_features_across(responsible, include_all=False):
 
     rows = _portal_features(cfg["service_url"], headers, responsible, include_all)
     configured = {p["id"] for p in cfg["projects"]}
-    features = [f for f in rows if f.get("projectId") in configured]
+    # Without a local config there is no list to keep to: show them all.
+    features = [f for f in rows if cfg.get("implicit") or f.get("projectId") in configured]
     elsewhere = len(rows) - len(features)
 
     phrase = _responsible_phrase(responsible, include_all)
@@ -8687,7 +8700,7 @@ def attach_file(file_path, feature_identifier=None):
         print(f"Signum: file not found: {file_path}", file=sys.stderr)
         sys.exit(1)
 
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found — run /awolve-spec:login", file=sys.stderr)
         sys.exit(1)
@@ -8906,7 +8919,7 @@ def attach_to_bug(project_id, bug_ref, file_path):
     """Upload a file as an attachment on a bug. Mirrors attach_file but
     targets an existing bug — bug-creation already supports --attach for
     initial screenshots; this command lets you add more after the fact."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8929,7 +8942,7 @@ def attach_to_bug(project_id, bug_ref, file_path):
 
 def attach_to_backlog(project_id, backlog_ref, file_path):
     """Upload a file as an attachment on a backlog item."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8955,7 +8968,7 @@ def list_attachments(entity_type, entity_id, as_json=False):
     if entity_type not in ("feature", "bug", "backlog"):
         print(f"Signum: invalid entity-type '{entity_type}' (use feature|bug|backlog)", file=sys.stderr)
         sys.exit(1)
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -8991,7 +9004,7 @@ def list_attachments(entity_type, entity_id, as_json=False):
 def _fetch_attachment(attachment_id):
     """Fetch an attachment's binary content by id. Returns (data, server_name).
     Shared by download_attachment and the test-results evidence saver."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -9043,7 +9056,7 @@ def download_attachment(attachment_id, out_path):
 
 def delete_attachment(attachment_id):
     """Delete an attachment by id."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -9063,7 +9076,7 @@ def delete_attachment(attachment_id):
 
 def delete_bug(project_id, bug_ref):
     """Soft-delete a bug (internal users only). Mirrors backlog-delete."""
-    cfg = config.read_config()
+    cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
         sys.exit(1)
@@ -9287,7 +9300,7 @@ def test_tester_add(run_id, name, user_email, as_token, email=None):
             data["email"] = email
     t = _test_request(f"/api/portal/test-runs/{run_id}/testers", "POST", data)
     if t.get("link"):
-        cfg = config.read_config()
+        cfg = config.read_api_config()
         base = cfg["service_url"] if cfg else ""
         print(f"Signum: token tester '{t.get('displayName')}' added")
         print(f"  link: {base}{t['link']}")
