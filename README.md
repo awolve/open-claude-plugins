@@ -1,6 +1,6 @@
 # Awolve Signum Plugin
 
-Claude Code plugin for spec-driven development with [Awolve Signum](https://specs.awolve.ai).
+Claude Code plugin for spec-driven development with [Awolve Signum](https://signum.awolve.ai).
 
 **Invited to a Signum project from outside Awolve?** Start with [docs/getting-started.md](docs/getting-started.md): portal sign-in, API key, install, project config and day-to-day use, written so Claude Code can walk you through it.
 
@@ -41,7 +41,7 @@ Run these as slash commands inside Claude Code:
 
 ```yaml
 ---
-service_url: https://specs.awolve.ai
+service_url: https://signum.awolve.ai
 projects:
   - id: my-project
     path: ./specs
@@ -59,6 +59,7 @@ Run `/awolve-signum:help` for the full list, or see below:
 | Command | Description |
 |---------|-------------|
 | `/awolve-signum:login` | Authenticate (Azure CLI or API key) |
+| `/awolve-signum:projects` | List the projects you can reach, with the id other commands take |
 | `/awolve-signum:status` | Show sync status and auth info |
 | `/awolve-signum:pull` | Pull latest spec files |
 

@@ -24,10 +24,10 @@ Then, based on their answer:
 
 **If API key:** tell the user:
 
-> 1. Go to https://specs.awolve.ai/portal/settings and generate an API key (if you don't have one)
+> 1. Go to https://signum.awolve.ai/portal/settings and generate an API key (if you don't have one)
 > 2. Copy the key to your clipboard
 > 3. Run: `! python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" login-apikey --from-clipboard`
 >
 > The key is read from your clipboard, verified, and saved. Your clipboard is cleared afterwards.
 
-Then verify with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" status` and suggest `/awolve-spec:pull`.
+Then verify with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/auth.py" status`: it shows who the service says they are. Then suggest `/awolve-spec:projects` to see the projects they can reach, and `/awolve-spec:pull` when the session has a project folder to sync specs into.

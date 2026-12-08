@@ -77,7 +77,7 @@ The command returns colored ANSI output — don't dump it verbatim. Instead:
 After the summary, suggest useful follow-ups:
 - "Want me to dig into a specific change?"
 - "Run again for a different project with /awolve-signum:log <project>"
-- "Open the portal history view: https://specs.awolve.ai/portal/<project>/history"
+- "Open the portal history view: https://signum.awolve.ai/portal/<project>/history"
 
 ## Examples
 

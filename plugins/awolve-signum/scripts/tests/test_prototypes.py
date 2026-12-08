@@ -164,14 +164,19 @@ class CommentsTest(PrototypeTestBase):
         self.reply = {"/api/prototypes/alpha/recruit/comments": ("GET", 200, COMMENTS)}
 
     def test_open_comments_with_screenshot_paths(self):
-        code, out, err = _run(specs_cli.prototype_main, ["comments", "alpha/recruit", "--open"])
+        # Screenshots go with the login, outside the current folder: that folder may be a code repo.
+        shots = os.path.join(self.tmp, "user-home", ".claude-specs")
+        with mock.patch.object(specs_cli.auth, "AUTH_DIR", shots):
+            code, out, err = _run(specs_cli.prototype_main, ["comments", "alpha/recruit", "--open"])
         self.assertIsNone(code, err)
         self.assertIn("#1  [open]  screen Candidate list  v1  spot 25%, 50%  — ann@example.com", out)
         self.assertIn("Button too small", out)
         self.assertIn("↳ dev@example.com: Bigger in v2", out)
-        self.assertIn(f"screenshot: {os.path.join('.signum', 'proto', 'recruit', 'c1.png')}", out)
+        target = os.path.join(shots, "proto", "alpha", "recruit", "c1.png")
+        self.assertIn(f"screenshot: {target}", out)
         self.assertNotIn("#2", out)
-        self.assertTrue(os.path.isfile(os.path.join(self.tmp, ".signum", "proto", "recruit", "c1.png")))
+        self.assertTrue(os.path.isfile(target))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, ".signum")))
         self.assertEqual(self.downloads, [f"{SERVICE}/api/prototypes/alpha/recruit/comments/c1/screenshot"])
 
     def test_all_comments_json(self):
@@ -440,14 +445,39 @@ class PullTest(PrototypeTestBase):
         self.assertIsNone(code, err)
         self.assertIn(b'name="base"\r\n\r\n3\r\n', self.posts[0][2])
 
-    def test_default_folder_version_and_built(self):
+    def test_version_and_built(self):
         self._ok(_zip({"index.html": b"x"}), version=1)
-        os.makedirs(os.path.join(self.tmp, "elsewhere"))
-        os.chdir(os.path.join(self.tmp, "elsewhere"))
-        code, _, err = _run(specs_cli.prototype_main, ["pull", "alpha/recruit", "--version", "v1", "--built"])
+        code, _, err = _run(specs_cli.prototype_main, ["pull", "alpha/recruit", self.target, "--version", "v1", "--built"])
         self.assertIsNone(code, err)
         self.assertEqual(self.gets, [f"{SERVICE}/api/prototypes/alpha/recruit/versions/1/download?what=files"])
-        self.assertTrue(os.path.isfile(os.path.join("prototypes", "recruit", "index.html")))
+        self.assertTrue(os.path.isfile(os.path.join(self.target, "index.html")))
+
+    def test_no_folder_writes_nothing_and_suggests_one(self):
+        self._ok(_zip({"index.html": b"x"}), version=1)
+        here = os.path.realpath(os.path.join(self.tmp, "elsewhere"))
+        os.makedirs(here)
+        os.chdir(here)
+        code, _, err = _run(specs_cli.prototype_main, ["pull", "alpha/recruit"])
+        self.assertEqual(code, 1)
+        self.assertEqual(self.gets, [])
+        self.assertEqual(os.listdir(here), [])
+        self.assertIn("nothing was pulled", err)
+        self.assertIn(f"Suggested: {os.path.join(here, 'prototypes', 'recruit')}", err)
+        self.assertIn("not inside a git repo", err)
+
+    def test_no_folder_in_a_repo_names_the_repo_and_suggests_its_root(self):
+        self._ok(_zip({"index.html": b"x"}), version=1)
+        repo = os.path.realpath(os.path.join(self.tmp, "repo"))
+        sub = os.path.join(repo, "src", "app")
+        os.makedirs(os.path.join(repo, ".git"))
+        os.makedirs(sub)
+        os.chdir(sub)
+        code, _, err = _run(specs_cli.prototype_main, ["pull", "alpha/recruit"])
+        self.assertEqual(code, 1)
+        self.assertEqual(self.gets, [])
+        self.assertEqual(os.listdir(sub), [])
+        self.assertIn(f"Suggested: {os.path.join(repo, 'prototypes', 'recruit')}", err)
+        self.assertIn(f"inside the git repo {repo}", err)
 
     def test_a_source_download_says_so(self):
         self._ok(_zip({"package.json": b"{}", ".npmrc": b"save-exact=true"}), what="source", version=3)

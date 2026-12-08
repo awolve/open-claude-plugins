@@ -1,6 +1,6 @@
 # Getting started with Awolve Signum in Claude Code
 
-For people outside Awolve who have been invited to a project in [Awolve Signum](https://specs.awolve.ai) and use Claude Code.
+For people outside Awolve who have been invited to a project in [Awolve Signum](https://signum.awolve.ai) and use Claude Code.
 
 **Easiest way through:** open Claude Code in an empty folder (or the repo you'll work in) and say:
 
@@ -16,13 +16,13 @@ Claude can do most of it. Three steps need you: signing in to the portal, creati
 
 ## 1. Sign in to the portal once
 
-Go to https://specs.awolve.ai and sign in with the address you were invited with: **Sign in with Microsoft** if your organisation uses Microsoft 365, otherwise email and password.
+Go to https://signum.awolve.ai and sign in with the address you were invited with: **Sign in with Microsoft** if your organisation uses Microsoft 365, otherwise email and password.
 
 Check that your project is listed. If it isn't, ask your Awolve contact to check the invite; nothing below will work until it is.
 
 ## 2. Create an API key
 
-In the portal, open **Settings** (https://specs.awolve.ai/portal/settings) and generate an API key. It starts with `sk_`. Copy it; you'll paste it in step 4.
+In the portal, open **Settings** (https://signum.awolve.ai/portal/settings) and generate an API key. It starts with `sk_`. Copy it; you'll paste it in step 4.
 
 Treat it like a password: it acts as you on every project you can see. Don't paste it into the Claude chat.
 
@@ -57,7 +57,7 @@ In the folder you'll work from, create `.claude/specs.md`:
 
 ```yaml
 ---
-service_url: https://specs.awolve.ai
+service_url: https://signum.awolve.ai
 projects:
   - id: <project-id>
     path: ./specs

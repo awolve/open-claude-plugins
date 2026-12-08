@@ -98,6 +98,34 @@ class NoLocalConfigTest(unittest.TestCase):
         self.assertIn("give a project id", err)
         self.assertEqual(self.calls, [])
 
+    def test_projects_lists_the_ids_you_can_reach(self):
+        rows = [{"id": "zeta", "name": "Zeta", "role": "viewer"},
+                {"id": "alpha", "name": "Alpha", "clientName": "Client", "role": "developer"}]
+        with self.api([(200, json.dumps(rows))]):
+            code, out, err = self.run_cli(specs_cli.list_projects)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.calls[0][1], "https://signum.example/api/portal/projects")
+        self.assertIn("2 project(s)", out)
+        self.assertLess(out.index("alpha"), out.index("zeta"))
+        self.assertIn("Alpha  (Client) — developer", out)
+
+    def test_the_former_service_address_is_read_as_the_current_one(self):
+        legacy = dict(STORED, service_url="https://specs.awolve.ai/")
+        with mock.patch.object(specs_cli.auth, "get_auth", return_value=legacy):
+            self.assertEqual(config.read_api_config()["service_url"], "https://signum.awolve.ai")
+        self.assertEqual(config.DEFAULT_SERVICE_URL, "https://signum.awolve.ai")
+        self.assertEqual(specs_cli.auth.canonical_service_url("https://other.example/"), "https://other.example")
+
+    def test_a_config_file_naming_the_former_address_keeps_working(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "specs.md")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("---\nservice_url: https://specs.awolve.ai\nprojects:\n  - id: demo\n    path: ./specs\n---\n")
+            cfg = config._parse_config_file(path, root)
+        self.assertEqual(cfg["service_url"], "https://signum.awolve.ai")
+        self.assertEqual(cfg["projects"][0]["id"], "demo")
+
     def test_pull_still_needs_a_config_and_says_what_to_create(self):
         code, _out, err = self.run_cli(specs_cli.pull)
         self.assertEqual(code, 1)

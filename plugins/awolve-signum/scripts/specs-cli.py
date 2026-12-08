@@ -110,6 +110,7 @@ Usage:
     specs-cli.py milestone-add <project-id> <deadline> (--epic E3 | --feature <name> | --items 12,15 | --epic-items E3 | --feature-items <name>)
                                        — Plan an epic or a feature itself into a deadline (its items follow),
                                          or put items in one; --epic-items/--feature-items add the open items one by one
+    specs-cli.py projects [--json]     — The projects you can reach, with the id every other command takes
     specs-cli.py programmes [--json]   — Programmes: projects that hold member projects (internal users only)
     specs-cli.py programme <programme-id> [--json]
                                        — Members, current phases, milestones with progress and linked overdue
@@ -715,11 +716,8 @@ SUGGESTION_USAGE = """Usage:
 
 
 def _suggestion_service():
-    """(headers, service_url, cfg) or exit."""
-    cfg = config.read_config()
-    if not cfg:
-        print(config.NO_CONFIG_HELP, file=sys.stderr)
-        sys.exit(1)
+    """(headers, service_url, cfg) or exit. Works without a local config: these commands name what they act on."""
+    cfg = config.read_api_config()
     headers = auth.get_headers()
     if not headers:
         print("Signum: not authenticated — run /awolve-signum:login first", file=sys.stderr)
@@ -6809,6 +6807,27 @@ PROGRAMME_ERROR_HINTS = {
 PLAN_ERROR_HINTS.update(PROGRAMME_ERROR_HINTS)
 
 
+def list_projects(as_json=False):
+    """`projects`: every project you can reach, with the id the other commands take."""
+    headers, service_url = _epic_cli_context(None)
+    rows = _plan_call(headers, f"{service_url}/api/portal/projects", what="reading projects")
+    if as_json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return
+    print(f"Signum: {len(rows)} project(s) you can reach")
+    print()
+    if not rows:
+        print("  (none — ask the person who invited you to add you to a project)")
+        return
+    width = min(max(len(p["id"]) for p in rows), 40)
+    for p in sorted(rows, key=lambda p: p["id"]):
+        client = f"  ({p['clientName']})" if p.get("clientName") else ""
+        role = f" — {p['role']}" if p.get("role") else ""
+        print(f"  {p['id']:<{width}}  {p.get('name') or ''}{client}{role}")
+    print()
+    print("Use the id in the first column as <project-id>, e.g. `bugs <project-id>`.")
+
+
 def list_programmes(as_json=False):
     """`programmes`: every programme you can see, with its member count."""
     headers, service_url = _epic_cli_context(None)
@@ -10117,12 +10136,13 @@ PROTOTYPE_USAGE = """Usage:
   specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."] [--source <folder>] [--force]
       (--source: the folder is build output; keep this source folder with the version.
        --force: push even though the folder holds an older version than the latest)
-  specs-cli.py prototype pull <project>/<name> [<folder>] [--version <n>] [--built] [--force]
-      (unpacks a version into the folder, prototypes/<name> by default: its source
-       when it has one, else the pushed files. --built: the pushed files anyway.
-       --force: empty the folder first)
+  specs-cli.py prototype pull <project>/<name> <folder> [--version <n>] [--built] [--force]
+      (unpacks a version into the folder: its source when it has one, else the
+       pushed files. Without a folder nothing is written: it suggests one and stops.
+       --built: the pushed files anyway. --force: empty the folder first)
   specs-cli.py prototype list <project> [--json]
   specs-cli.py prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
+      (screenshots are saved under ~/.claude-specs/proto/<project>/<name>/, outside any repo)
   specs-cli.py prototype reply <project>/<name> <n> "<text>"
   specs-cli.py prototype describe <project>/<name> ["<description>"] [--title "..."] [--status draft|in_review|done|archived]
       (an empty "" clears the description; no new version is pushed.
@@ -10374,10 +10394,39 @@ def _proto_get_binary(url, headers):
         sys.exit(1)
 
 
+def _git_root(path):
+    """The top folder of the git work tree `path` is in, or None."""
+    d = os.path.abspath(path)
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            return d
+        parent = os.path.dirname(d)
+        if parent == d:
+            return None
+        d = parent
+
+
+def prototype_shots_dir(project, name):
+    """Where review screenshots are saved: with the login, outside any project folder or repo."""
+    return os.path.join(auth.AUTH_DIR, "proto", project, name)
+
+
 def prototype_pull(ref, folder=None, version=None, built=False, force=False):
     """Unpack a version into a folder: its source when it has one, else the pushed files."""
     project, name = _proto_ref(ref)
-    folder = folder or os.path.join("prototypes", name)
+    if not folder:
+        # Never choose where files land: the current folder is often a code repo,
+        # or a subfolder of one, and the person has not said the prototype belongs there.
+        repo = _git_root(os.getcwd())
+        suggested = os.path.join(repo or os.path.abspath(os.getcwd()), "prototypes", name)
+        where = (f"That is inside the git repo {repo}: the files would show up there as untracked."
+                 if repo else "That is not inside a git repo.")
+        print(f"Signum: no folder given, so nothing was pulled.\n"
+              f"  Suggested: {suggested}\n"
+              f"  {where}\n"
+              f"  Ask the person where the prototype should go, then run again with the folder:\n"
+              f"    prototype pull {project}/{name} <folder>", file=sys.stderr)
+        sys.exit(1)
     n = "latest"
     if version is not None:
         m = re.match(r"^v?(\d+)$", str(version))
@@ -10448,6 +10497,8 @@ def prototype_pull(ref, folder=None, version=None, built=False, force=False):
     prototype_note_write(folder, project, name, pulled)
     kind = "the source" if what == "source" else "the pushed files"
     print(f"Signum: pulled {project}/{name} v{pulled} into {folder} — {kind}, {count} files")
+    repo = _git_root(folder)
+    print(f"    Folder: {os.path.abspath(folder)}" + (f" (inside the git repo {repo})" if repo else ""))
     if what == "source":
         print("    This version was pushed with its source. Build it, push the build output, "
               f"and pass --source {folder} so the next version keeps its source too.")
@@ -10642,14 +10693,14 @@ def _spot(c):
 
 
 def prototype_comments(ref, open_only=False, as_json=False, screenshots=True):
-    """Comments with screen, version, spot, author and text; screenshots saved under .signum/proto/<name>/."""
+    """Comments with screen, version, spot, author and text; screenshots saved under ~/.claude-specs/proto/<project>/<name>/."""
     project, name = _proto_ref(ref)
     headers, service_url, _ = _suggestion_service()
     comments = [c for c in _proto_comments(headers, service_url, project, name) if not c.get("parentId")]
     if open_only:
         comments = [c for c in comments if not c.get("resolved")]
     comments.sort(key=lambda c: c.get("number") or 0)
-    out_dir = os.path.join(".signum", "proto", name)
+    out_dir = prototype_shots_dir(project, name)
     for c in comments:
         c["screenshotFile"] = None
         if screenshots and c.get("hasScreenshot"):
@@ -11481,6 +11532,8 @@ def main():
             sys.exit(1)
         add_to_milestone(positional[0], positional[1], items=f.get("items"), epic=f.get("epic"), feature=f.get("feature"),
                          epic_items=f.get("epic_items"), feature_items=f.get("feature_items"))
+    elif cmd == "projects":
+        list_projects(as_json="--json" in args)
     elif cmd == "programmes":
         list_programmes(as_json="--json" in args)
     elif cmd == "programme":

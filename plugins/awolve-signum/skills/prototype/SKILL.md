@@ -16,7 +16,7 @@ Choose a prototype over a mockup when the review is about flow and state across 
 - In the project's code repo, under `prototypes/<name>/`, with `index.html` at the top of the folder. Never in the synced specs folder.
 - `<name>`: lower case letters, digits and `-`. It is the prototype's name in Signum too (`<project>/<name>`).
 - If the repo maps folders to owners or projects, add `prototypes/` there. Prototypes are not built or deployed with the app; check that no pipeline triggers on `prototypes/`.
-- **No code repo, or no access to it?** Start from Signum instead: `prototype pull <project>/<name>` unpacks the latest version into `prototypes/<name>/` in the current folder (see "Change a prototype you did not build" below).
+- **No code repo, or no access to it?** Start from Signum instead: ask the person where the prototype should go, then `prototype pull <project>/<name> <folder>` unpacks the latest version there (see "Change a prototype you did not build" below).
 
 ## Build it
 
@@ -60,7 +60,7 @@ The first push creates the prototype with you as its owner and prints the review
 
 Then the loop, until nothing is open:
 
-1. `prototype comments <project>/<name> --open`, and read each screenshot with the Read tool.
+1. `prototype comments <project>/<name> --open`, and read each screenshot with the Read tool. The screenshots are saved under `~/.claude-specs/proto/<project>/<name>/`, outside the current folder and any code repo; the command prints each full path.
 2. Fix the prototype in its folder.
 3. `prototype push` the next version.
 4. `prototype reply <project>/<name> <n> "<what changed, in which version>"` for each comment you handled.
@@ -80,8 +80,10 @@ Signum keeps the source with the version. Hidden files are kept, since a build o
 Anyone who may push to a prototype can get a version onto their computer, with or without the code repo:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" prototype pull <project>/<name> [<folder>] [--version <n>]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" prototype pull <project>/<name> <folder> [--version <n>]
 ```
+
+**The person chooses the folder.** Never pull on your own: without a folder the command writes nothing, suggests one (full path, and the git repo it is in, if any) and stops. Show the person the suggestion, or ask where they want it, and pull only once they have named or confirmed a folder. A session's current folder is often a code repo, or a subfolder of one, that has nothing to do with the prototype.
 
 1. Pull into an empty folder. It gives the source when the version has one, else the pushed files, and says which.
 2. If it gave a source: install and build it the way its `package.json` or README says, and check the result in a browser before changing anything.
@@ -89,7 +91,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" prototype pull <project>/<n
 
 The person can also download a version as a zip from the prototype's page in Signum and unzip it; that works the same.
 
-**The note.** Pull and push write `.signum-prototype.json` in the folder: which version it holds. Leave it alone, never push or edit it by hand, and commit it when the folder is in a code repo.
+**The note.** Pull and push write `.signum-prototype.json` in the folder: which version it holds. Leave it alone, and never push or edit it by hand. When the folder is in a code repo the note belongs in the repo with the prototype, but ask before committing anything a pull wrote.
 
 **"This folder holds v3. The latest is v5."** Someone pushed newer versions after this folder was pulled, and a push from it would bury their changes: Signum does not merge. Tell the person who pushed what, then pull the latest into a new folder and redo the change there. Push with `--force` only when the person says they want this folder to become the latest as it is.
 

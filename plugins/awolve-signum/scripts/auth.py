@@ -8,7 +8,7 @@ Supports two auth methods:
 The login file:
 {
     "method": "azure-cli" | "api-key",
-    "service_url": "https://specs.awolve.ai",
+    "service_url": "https://signum.awolve.ai",
     "email": "user@awolve.ai",
     "api_key": "..." (only for api-key method)
 }
@@ -28,7 +28,18 @@ import sys
 
 AUTH_DIR = os.path.expanduser("~/.claude-specs")
 AUTH_FILE = os.path.join(AUTH_DIR, "auth.json")  # the default config folder's login
-DEFAULT_SERVICE_URL = "https://specs.awolve.ai"
+DEFAULT_SERVICE_URL = "https://signum.awolve.ai"
+# The service's former address. It still answers, but a config or a login that
+# names it is read as the current one, so links and messages show one address.
+LEGACY_SERVICE_URLS = ("https://specs.awolve.ai", "http://specs.awolve.ai")
+
+
+def canonical_service_url(url):
+    """`url` without a trailing slash, with the service's former address replaced by the current one."""
+    url = (url or "").strip().rstrip("/")
+    if url.lower() in LEGACY_SERVICE_URLS:
+        return DEFAULT_SERVICE_URL
+    return url
 
 
 def _own_config_dir():
@@ -59,7 +70,11 @@ def _load(path):
             data = json.load(f)
     except (json.JSONDecodeError, IOError):
         return {}
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    if data.get("service_url"):
+        data["service_url"] = canonical_service_url(data["service_url"])
+    return data
 
 
 def _read_auth():
@@ -236,7 +251,7 @@ def login_azure(service_url=None):
         print("Signum: run 'az login' first", file=sys.stderr)
         return False
 
-    url = service_url or _read_auth().get("service_url", DEFAULT_SERVICE_URL)
+    url = canonical_service_url(service_url or _read_auth().get("service_url") or DEFAULT_SERVICE_URL)
 
     # Verify the token works against Signum
     if not _verify_token(token, url):
@@ -293,7 +308,7 @@ def login_apikey(api_key=None, email=None, service_url=None, from_clipboard=Fals
         print("Signum: invalid key — must start with sk_", file=sys.stderr)
         return False
 
-    url = service_url or _read_auth().get("service_url", DEFAULT_SERVICE_URL)
+    url = canonical_service_url(service_url or _read_auth().get("service_url") or DEFAULT_SERVICE_URL)
 
     # Verify the key works before saving
     if not _verify_token(api_key, url):

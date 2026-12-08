@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.83.0 — 2026-12-08 — Björn Allvin
+
+- **`projects` lists the projects you can reach** (`/awolve-signum:projects`), with the id every other command takes. It needs a login but no local config, so a new user can find their project id right after logging in.
+- **The service address is `signum.awolve.ai`.** It is the default, and every link the CLI prints and every doc uses it. A config file or a stored login that still names `specs.awolve.ai` keeps working: it is read as the new address, so nothing has to be edited.
+- **`prototype pull` writes nothing until it is given a folder.** Without one it suggests a folder, with its full path and the git repo it is in, and stops. Before, it unpacked into `prototypes/<name>` under whatever folder the session was in, often a code repo or a subfolder of one. A pull now also prints the full path it wrote to. The `prototype` skill tells Claude to ask for the folder first and not to commit pulled files unasked.
+- **`prototype comments` saves screenshots under `~/.claude-specs/proto/<project>/<name>/`**, not `.signum/proto/` in the current folder, so they never land in a code repo.
+- **`prototype` and `suggestion` commands work without a local config**, like the other commands that only talk to the service.
+- **A session with no project folder is not synced into.** `/awolve-signum:pull` now tells Claude to stop and ask for a project folder when the session has none (the Claude desktop app runs such a session in a temporary folder), and the `no config found` message says the same.
+
 ## 0.82.0 — 2026-12-08 — Björn Allvin
 
 - **Hooks work when the plugin path has a space in it.** The three hooks, and every command example, now quote `${CLAUDE_PLUGIN_ROOT}`. Claude Desktop installs plugins under `~/Library/Application Support/...`, where each tool call ended with a hook error and no sync ran.

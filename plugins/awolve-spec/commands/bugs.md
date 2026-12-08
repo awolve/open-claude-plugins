@@ -9,7 +9,7 @@ List open bugs for a project.
 ## Instructions
 
 First determine which project to show bugs for. If the user specifies one, use it. Otherwise:
-- Check the specs config for configured projects
+- Check the specs config for configured projects (with no config: `/awolve-spec:projects` lists the ones the user can reach, and a project id is then required)
 - If only one project, use that
 - If multiple, ask which one
 
@@ -32,7 +32,7 @@ Omitting the project id runs across every configured project — that's how to a
 
 Show the results. Each row carries its tags as `#name` after the title, and the assignee as `· @Name` when there is one. If there are critical or high severity bugs, highlight them — and call out high-severity bugs sitting unassigned, since those are the ones nobody has picked up.
 
-Also mention that bugs can be viewed in the portal at `specs.awolve.ai/portal/<project>/bugs`.
+Also mention that bugs can be viewed in the portal at `signum.awolve.ai/portal/<project>/bugs`.
 
 ## Source filter
 

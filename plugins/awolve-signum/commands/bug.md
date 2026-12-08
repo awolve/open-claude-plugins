@@ -9,7 +9,7 @@ Report a new bug for a project.
 ## Instructions
 
 Gather these from the user:
-1. **Project** — which project? Check config for options. If only one, use it.
+1. **Project** — which project? Check the config for options; if only one, use it. With no config, run `/awolve-signum:projects` to list the projects the user can reach. Filing a bug needs no local config, only the project id.
 2. **Title** — short summary of the bug (required)
 3. **Description** — detailed description of what went wrong (required). Supports markdown.
 4. **Severity** — low, medium (default), high, or critical

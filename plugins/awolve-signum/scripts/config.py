@@ -5,7 +5,7 @@ Priority: specs.local.md > specs.md (local overrides committed config entirely i
 
 Supports multi-project config:
 ---
-service_url: https://specs.awolve.ai
+service_url: https://signum.awolve.ai
 projects:
   - id: my-service
     path: path/to/my-service/specs
@@ -17,7 +17,7 @@ projects:
 import os
 import re
 
-DEFAULT_SERVICE_URL = "https://specs.awolve.ai"
+from auth import DEFAULT_SERVICE_URL, canonical_service_url
 
 
 def find_project_root():
@@ -76,7 +76,7 @@ def _parse_config_file(config_path, project_root):
     service_url = DEFAULT_SERVICE_URL
     url_match = re.search(r"^service_url\s*:\s*(.+)$", fm_text, re.MULTILINE)
     if url_match:
-        service_url = url_match.group(1).strip().strip("\"'").rstrip("/")
+        service_url = canonical_service_url(url_match.group(1).strip().strip("\"'"))
 
     # Parse projects list
     projects = []
@@ -159,11 +159,14 @@ NO_CONFIG_HELP = (
     "Create .claude/specs.md (shared) or .claude/specs.local.md (personal) in the "
     "project folder:\n"
     "  ---\n"
-    "  service_url: https://specs.awolve.ai\n"
+    "  service_url: https://signum.awolve.ai\n"
     "  projects:\n"
     "    - id: my-project\n"
     "      path: ./specs\n"
-    "  ---"
+    "  ---\n"
+    "`specs-cli.py projects` lists the project ids you can reach.\n"
+    "A session with no project folder runs in a temporary one that is deleted with "
+    "the session: do not create the config there. Open or choose a project folder first."
 )
 
 
@@ -180,7 +183,7 @@ def read_api_config():
     import auth
     stored = auth.get_auth() or {}
     return {
-        "service_url": (stored.get("service_url") or DEFAULT_SERVICE_URL).rstrip("/"),
+        "service_url": canonical_service_url(stored.get("service_url") or DEFAULT_SERVICE_URL),
         "projects": [],
         "project_root": None,
         "implicit": True,

@@ -1,6 +1,6 @@
 # Awolve Signum Plugin
 
-Claude Code plugin for spec-driven development with Awolve Signum (specs.awolve.ai).
+Claude Code plugin for spec-driven development with Awolve Signum (signum.awolve.ai).
 
 ## How it works
 

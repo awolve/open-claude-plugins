@@ -64,7 +64,7 @@ Each row shows priority marker (`!!!` high, `!!` medium, `!` low), the item numb
 
 On a service from before real epics, rows of items marked as epics are prefixed with `[EPIC]` and carry `· children: …` instead.
 
-Highlight high-priority items. Mention that the same backlog can be viewed and managed in the portal at `specs.awolve.ai/portal/<project>` under the Backlog tab, with richer filtering, view-mode switching, and inline editing.
+Highlight high-priority items. Mention that the same backlog can be viewed and managed in the portal at `signum.awolve.ai/portal/<project>` under the Backlog tab, with richer filtering, view-mode switching, and inline editing.
 
 ## Source filter
 

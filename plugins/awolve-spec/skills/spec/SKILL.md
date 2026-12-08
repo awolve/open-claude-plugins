@@ -5,7 +5,7 @@ description: Spec-driven development — create, sync, and manage spec documents
 
 # Specs in Awolve Signum
 
-Spec-driven development workflow and sync with Awolve Signum (specs.awolve.ai).
+Spec-driven development workflow and sync with Awolve Signum (signum.awolve.ai).
 
 ## Spec-driven development
 
@@ -160,7 +160,7 @@ Full subcommand surface:
 | `comments <file-path>` / `comment <file-path> <body> [--inline --anchor <text>]` | Read / add comments |
 | `resolve-comment <comment-id>` | Resolve a comment |
 | `prototype push <project>/<name> <folder> [--title T] [--description T] [--source <folder>] [--force]` / `prototype list <project>` | Push a prototype folder as its next version (`--source` keeps a framework prototype's source with it; `--force` pushes from a folder that holds an older version) / list a project's prototypes |
-| `prototype pull <project>/<name> [<folder>] [--version <n>] [--built] [--force]` | Unpack a version into a folder (`prototypes/<name>` by default): the source when it has one, else the pushed files. `--built` gives the pushed files anyway; `--force` empties the folder first |
+| `prototype pull <project>/<name> <folder> [--version <n>] [--built] [--force]` | Unpack a version into a folder (`prototypes/<name>` by default): the source when it has one, else the pushed files. `--built` gives the pushed files anyway; `--force` empties the folder first |
 | `prototype describe <project>/<name> "<text>" [--title T]` | Set a prototype's description (`""` clears it) or title without a new version |
 | `prototype comments <project>/<name> [--open]` / `prototype reply <project>/<name> <n> "<text>"` | Review comments with screenshots saved locally / reply to one |
 | `suggestion create <spec-file> <copy> [--note "..."]` | Suggest the copy's text as the next version, without changing the document. The copy must be outside the synced folder. |
@@ -257,7 +257,7 @@ Spec files are synced from Signum. Each synced file has YAML frontmatter with `s
 
 ```yaml
 ---
-service_url: https://specs.awolve.ai
+service_url: https://signum.awolve.ai
 projects:
   - id: project-name
     path: ./specs
@@ -268,7 +268,7 @@ Multi-project example:
 
 ```yaml
 ---
-service_url: https://specs.awolve.ai
+service_url: https://signum.awolve.ai
 projects:
   - id: my-service
     path: path/to/my-service/specs
