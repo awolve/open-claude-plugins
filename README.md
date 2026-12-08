@@ -119,7 +119,7 @@ Run `/awolve-signum:help` for the full list, or see below:
 
 | Command | Description |
 |---------|-------------|
-| `/awolve-signum:prototype` | Push a prototype folder as a new version (`push`), list a project's prototypes (`list`), read open review comments with their screenshots (`comments --open`), and reply (`reply`) |
+| `/awolve-signum:prototype` | Push a prototype folder as a new version (`push`), get a version back to change it (`pull`), list a project's prototypes (`list`), read open review comments with their screenshots (`comments --open`), and reply (`reply`) |
 
 ### Feedback users
 

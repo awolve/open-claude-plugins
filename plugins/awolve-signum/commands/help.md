@@ -122,7 +122,7 @@ Print the following command reference. Do NOT run any scripts — just display t
 ### Prototypes
 | Command | Description |
 |---------|-------------|
-| `/awolve-signum:prototype` | Push a prototype folder as a new version; list prototypes; read open review comments with screenshots; reply |
+| `/awolve-signum:prototype` | Push a prototype folder as a new version; pull a version back to a folder; list prototypes; read open review comments with screenshots; reply |
 
 ### Activity
 | Command | Description |

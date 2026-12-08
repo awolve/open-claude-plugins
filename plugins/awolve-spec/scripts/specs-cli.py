@@ -22,8 +22,9 @@ Usage:
                                        — Suggest a new version without changing the document (copy must be
                                          outside the synced folder); also: list, show, diff, update, withdraw,
                                          accept [--merge|--force], reject, link — `suggestion --help`
-    specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."]
+    specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."] [--source <folder>] [--force]
                                        — Push a prototype folder as its next version; also: list <project>,
+                                         pull <project>/<name> [<folder>] [--version <n>] [--built] [--force],
                                          comments <project>/<name> [--open], reply <project>/<name> <n> "<text>",
                                          describe <project>/<name> "<text>" [--title "..."]
                                          — `prototype --help`
@@ -10100,7 +10101,13 @@ def _split_flags(args, value_flags):
 # ---------------------------------------------------------------------------
 
 PROTOTYPE_USAGE = """Usage:
-  specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."]
+  specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."] [--source <folder>] [--force]
+      (--source: the folder is build output; keep this source folder with the version.
+       --force: push even though the folder holds an older version than the latest)
+  specs-cli.py prototype pull <project>/<name> [<folder>] [--version <n>] [--built] [--force]
+      (unpacks a version into the folder, prototypes/<name> by default: its source
+       when it has one, else the pushed files. --built: the pushed files anyway.
+       --force: empty the folder first)
   specs-cli.py prototype list <project> [--json]
   specs-cli.py prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
   specs-cli.py prototype reply <project>/<name> <n> "<text>"
@@ -10113,6 +10120,13 @@ PROTOTYPE_STATUSES = ("draft", "in_review", "done", "archived")
 PROTOTYPE_MAX_BYTES = 10 * 1024 * 1024
 PROTOTYPE_MAX_FILES = 200
 PROTOTYPE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+# The note pull and push leave in a folder: which version it holds. Hidden, so
+# it is never part of the pushed files; the source zip leaves it out by name.
+PROTOTYPE_NOTE = ".signum-prototype.json"
+PROTOTYPE_SOURCE_MAX_BYTES = 10 * 1024 * 1024  # as a zip
+PROTOTYPE_PULL_MAX_ENTRIES = 2000
+PROTOTYPE_PULL_MAX_BYTES = 100 * 1024 * 1024  # unpacked
+_PROTO_NPMRC_SECRET = re.compile(r"(_authToken|_auth|_password)\s*=", re.IGNORECASE)
 _PROTO_HTML_IMAGE = re.compile(
     r"""<(?:img|source|image|video|input)\b[^>]*?\s(?:src|srcset|href|xlink:href|poster)\s*=\s*["']?\s*((?:https?:)?//[^"'\s>,]+)""",
     re.IGNORECASE,
@@ -10188,8 +10202,251 @@ def prototype_check(folder, paths):
     return errors, warnings
 
 
-def _proto_multipart(folder, paths, title=None, description=None):
-    """(content_type, body) for a push: manifest, then one part f<i> per file in manifest order."""
+def prototype_note_read(folder, project, name):
+    """The version the folder holds, from its note, or None.
+
+    None when there is no note, it cannot be read, or it names another
+    prototype: that folder is a copy starting a new prototype, so nothing is
+    known about where it stands.
+    """
+    try:
+        with open(os.path.join(folder, PROTOTYPE_NOTE), "r", encoding="utf-8") as f:
+            note = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(note, dict) or note.get("project") != project or note.get("name") != name:
+        return None
+    version = note.get("version")
+    return version if isinstance(version, int) and not isinstance(version, bool) and version >= 0 else None
+
+
+def prototype_note_write(folder, project, name, version):
+    """Record which version the folder now holds."""
+    with open(os.path.join(folder, PROTOTYPE_NOTE), "w", encoding="utf-8") as f:
+        json.dump({"project": project, "name": name, "version": int(version)}, f, indent=2)
+        f.write("\n")
+
+
+def _proto_source_skip(full, fname):
+    """Why a hidden file stays out of the source zip, or None when it goes in."""
+    if fname == ".DS_Store":
+        return "not part of the project"
+    low = fname.lower()
+    if low == ".env" or (low.startswith(".env.") and low != ".env.example"):
+        return "usually holds secrets"
+    if low == ".npmrc":
+        try:
+            with open(full, "r", encoding="utf-8", errors="replace") as f:
+                lines = [l for l in f.read().splitlines() if not l.lstrip().startswith(("#", ";"))]
+        except OSError:
+            return "could not be read"
+        if any(_PROTO_NPMRC_SECRET.search(l) for l in lines):
+            return "holds a login token"
+    return None
+
+
+def prototype_source_walk(source, exclude=None):
+    """(paths, left_out) for a source folder.
+
+    Unlike the pushed files, hidden files are kept: a build often needs them
+    (.npmrc, .babelrc, .gitignore). Left out: hidden folders, node_modules/,
+    links, the note, files that usually hold secrets, and `exclude`, the pushed
+    folder when it sits inside the source. `left_out` lists (path, reason) for
+    every hidden file and link that was dropped, so a missing one is never a
+    surprise when the source is built again.
+    """
+    exclude = os.path.realpath(exclude) if exclude else None
+    paths, left_out = [], []
+    for root, dirs, files in os.walk(source):
+        dirs[:] = sorted(
+            d for d in dirs
+            if not d.startswith(".") and d != "node_modules"
+            and not os.path.islink(os.path.join(root, d))
+            and os.path.realpath(os.path.join(root, d)) != exclude
+        )
+        for f in sorted(files):
+            full = os.path.join(root, f)
+            rel = os.path.relpath(full, source).replace(os.sep, "/")
+            if f == PROTOTYPE_NOTE:
+                continue
+            if os.path.islink(full):
+                left_out.append((rel, "a link"))
+                continue
+            if not os.path.isfile(full):
+                continue
+            if f.startswith("."):
+                reason = _proto_source_skip(full, f)
+                if reason:
+                    left_out.append((rel, reason))
+                    continue
+            paths.append(rel)
+    return sorted(paths), sorted(left_out)
+
+
+def prototype_source_zip(source, paths):
+    """The source folder's files as zip bytes."""
+    import zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for p in paths:
+            zf.write(os.path.join(source, p), p)
+    return out.getvalue()
+
+
+def prototype_unpack_check(data):
+    """The entries of a pulled zip that are safe to write, or ValueError naming what is wrong.
+
+    Nothing is written here, so a refused zip leaves the folder as it was.
+    """
+    import zipfile
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        raise ValueError("the download is not a zip file")
+    infos = zf.infolist()
+    if len(infos) > PROTOTYPE_PULL_MAX_ENTRIES:
+        raise ValueError(f"the zip holds {len(infos)} entries; the limit is {PROTOTYPE_PULL_MAX_ENTRIES}")
+    total = 0
+    for info in infos:
+        name = info.filename
+        parts = name.replace("\\", "/").split("/")
+        if name.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", name) or ".." in parts or "\x00" in name:
+            raise ValueError(f"the zip holds a path that leaves the folder: {name!r}")
+        if (info.external_attr >> 16) & 0o170000 == 0o120000:
+            raise ValueError(f"the zip holds a link: {name!r}")
+        total += info.file_size
+        if total > PROTOTYPE_PULL_MAX_BYTES:
+            raise ValueError(f"the zip unpacks to more than {PROTOTYPE_PULL_MAX_BYTES // 1048576} MB")
+    return zf, infos
+
+
+def prototype_unpack(zf, infos, folder):
+    """Write checked zip entries into the folder; returns how many files were written."""
+    count = 0
+    for info in infos:
+        rel = info.filename.replace("\\", "/")
+        if rel == PROTOTYPE_NOTE:
+            continue  # the service's copy of the note; pull writes its own, last
+        target = os.path.join(folder, *[p for p in rel.split("/") if p not in ("", ".")])
+        if rel.endswith("/"):
+            os.makedirs(target, exist_ok=True)
+            continue
+        os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+        with open(target, "wb") as f:
+            f.write(zf.read(info))
+        mode = (info.external_attr >> 16) & 0o777
+        if mode & 0o111:
+            os.chmod(target, 0o755)
+        count += 1
+    return count
+
+
+def _proto_folder_entries(folder):
+    """What counts as content of a folder for pull: everything but hidden entries and node_modules/."""
+    if not os.path.isdir(folder):
+        return []
+    return sorted(e for e in os.listdir(folder) if not e.startswith(".") and e != "node_modules")
+
+
+def _proto_get_binary(url, headers):
+    """(status, response headers, bytes) for a GET. Exits on a network error."""
+    req = urllib.request.Request(url, headers=with_client_header(headers), method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            return resp.status, resp.headers, resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, (e.read() if e.fp else b"")
+    except urllib.error.URLError as e:
+        print(f"Signum: pull failed — {e.reason}", file=sys.stderr)
+        sys.exit(1)
+
+
+def prototype_pull(ref, folder=None, version=None, built=False, force=False):
+    """Unpack a version into a folder: its source when it has one, else the pushed files."""
+    project, name = _proto_ref(ref)
+    folder = folder or os.path.join("prototypes", name)
+    n = "latest"
+    if version is not None:
+        m = re.match(r"^v?(\d+)$", str(version))
+        if not m or int(m.group(1)) < 1:
+            print(f"Signum: --version expects a version number, got {version!r}", file=sys.stderr)
+            sys.exit(1)
+        n = m.group(1)
+    if os.path.exists(folder) and not os.path.isdir(folder):
+        print(f"Signum: not a folder: {folder}", file=sys.stderr)
+        sys.exit(1)
+    entries = _proto_folder_entries(folder)
+    if entries and not force:
+        shown = ", ".join(entries[:5]) + (f" and {len(entries) - 5} more" if len(entries) > 5 else "")
+        print(f"Signum: pull refused — {folder} already holds files ({shown}).\n"
+              "  Pull into an empty folder, or pass --force to empty this one first "
+              "(hidden files and node_modules/ stay).", file=sys.stderr)
+        sys.exit(1)
+
+    headers, service_url, _ = _suggestion_service()
+    url = f"{service_url}{_proto_base(project, name)}/versions/{n}/download" + ("?what=files" if built else "")
+    status, resp_headers, data = _proto_get_binary(url, headers)
+    if status != 200:
+        try:
+            error = (json.loads(data.decode("utf-8")) or {}).get("error")
+        except (ValueError, UnicodeDecodeError, AttributeError):
+            error = None
+        if status == 401:
+            print("Signum: authentication expired — run /awolve-spec:login", file=sys.stderr)
+        elif status == 403:
+            print(f"Signum: pull refused — {error or 'no access'}", file=sys.stderr)
+        elif status == 404 and error == "prototype_not_found":
+            print(f"Signum: no prototype {project}/{name}", file=sys.stderr)
+        elif status == 404 and error == "version_not_found":
+            print(f"Signum: {project}/{name} has no version {n}", file=sys.stderr)
+        elif status == 404:
+            print("Signum: this Signum service is too old to hand a version back (no download route).", file=sys.stderr)
+        else:
+            print(f"Signum: pull failed (HTTP {status}): {error or data[:300].decode('utf-8', errors='replace')}", file=sys.stderr)
+        sys.exit(1)
+
+    what = (resp_headers.get("X-Signum-Prototype-Content") or "files").strip().lower()
+    try:
+        pulled = int(resp_headers.get("X-Signum-Prototype-Version") or n)
+    except ValueError:
+        print("Signum: pull failed — the service did not say which version it sent", file=sys.stderr)
+        sys.exit(1)
+    try:
+        zf, infos = prototype_unpack_check(data)
+    except ValueError as e:
+        print(f"Signum: pull refused — {e}. Nothing was written.", file=sys.stderr)
+        sys.exit(1)
+
+    if entries:  # --force
+        for e in entries:
+            full = os.path.join(folder, e)
+            if os.path.isdir(full) and not os.path.islink(full):
+                shutil.rmtree(full)
+            else:
+                os.remove(full)
+        print(f"Signum: emptied {folder} ({len(entries)} entries removed; hidden files and node_modules/ kept)")
+    os.makedirs(folder, exist_ok=True)
+    try:
+        os.remove(os.path.join(folder, PROTOTYPE_NOTE))
+    except OSError:
+        pass
+    count = prototype_unpack(zf, infos, folder)
+    # Written last: a pull that failed half way leaves no note, so a push will not take the folder for a tracked one.
+    prototype_note_write(folder, project, name, pulled)
+    kind = "the source" if what == "source" else "the pushed files"
+    print(f"Signum: pulled {project}/{name} v{pulled} into {folder} — {kind}, {count} files")
+    if what == "source":
+        print("    This version was pushed with its source. Build it, push the build output, "
+              f"and pass --source {folder} so the next version keeps its source too.")
+    else:
+        print(f"    Change the files, then: prototype push {project}/{name} {folder}")
+
+
+def _proto_multipart(folder, paths, title=None, description=None, source=None, base=None, force=False):
+    """(content_type, body) for a push: manifest, then one part f<i> per file in manifest order.
+
+    `source` is the source zip's bytes, `base` the version the folder holds.
+    """
     import mimetypes
     import uuid
     boundary = f"----signum-proto-{uuid.uuid4().hex}"
@@ -10212,6 +10469,12 @@ def _proto_multipart(folder, paths, title=None, description=None):
         part("title", title)
     if description:
         part("description", description)
+    if base is not None:
+        part("base", str(base))
+    if force:
+        part("force", "1")
+    if source is not None:
+        part("source", source, filename="source.zip", ctype="application/zip")
     for i, p in enumerate(paths):
         with open(os.path.join(folder, p), "rb") as f:
             data = f.read()
@@ -10237,11 +10500,19 @@ def _proto_post_multipart(url, headers, content_type, body):
         sys.exit(1)
 
 
-def prototype_push(ref, folder, title=None, description=None):
-    """Push a folder as the next version of a prototype (created on first push)."""
+def prototype_push(ref, folder, title=None, description=None, source=None, force=False):
+    """Push a folder as the next version of a prototype (created on first push).
+
+    `source` is the folder the pushed files were built from; it is kept with
+    the version. The note (which version the folder holds) lives in the source
+    folder when there is one, else in the pushed folder.
+    """
     project, name = _proto_ref(ref)
     if not os.path.isdir(folder):
         print(f"Signum: not a folder: {folder}", file=sys.stderr)
+        sys.exit(1)
+    if source is not None and not os.path.isdir(source):
+        print(f"Signum: --source is not a folder: {source}", file=sys.stderr)
         sys.exit(1)
     paths = prototype_walk(folder)
     errors, warnings = prototype_check(folder, paths)
@@ -10250,8 +10521,26 @@ def prototype_push(ref, folder, title=None, description=None):
         sys.exit(1)
     for w in warnings:
         print(f"Signum: warning — {w}", file=sys.stderr)
+
+    source_zip = None
+    if source is not None:
+        same = os.path.realpath(source) == os.path.realpath(folder)
+        source_paths, left_out = prototype_source_walk(source, exclude=None if same else folder)
+        if not source_paths:
+            print(f"Signum: push refused: the source folder {source} holds no files", file=sys.stderr)
+            sys.exit(1)
+        source_zip = prototype_source_zip(source, source_paths)
+        if len(source_zip) > PROTOTYPE_SOURCE_MAX_BYTES:
+            print(f"Signum: push refused: the source is {len(source_zip) / 1048576:.1f} MB as a zip; "
+                  f"the limit is {PROTOTYPE_SOURCE_MAX_BYTES / 1048576:.0f} MB", file=sys.stderr)
+            sys.exit(1)
+        for path, reason in left_out:
+            print(f"Signum: left out of the source — {path} ({reason})", file=sys.stderr)
+
+    note_folder = source if source is not None else folder
+    base = prototype_note_read(note_folder, project, name)
     headers, service_url, _ = _suggestion_service()
-    content_type, body = _proto_multipart(folder, paths, title, description)
+    content_type, body = _proto_multipart(folder, paths, title, description, source=source_zip, base=base, force=force)
     status, text = _proto_post_multipart(f"{service_url}{_proto_base(project, name)}/versions", headers, content_type, body)
     try:
         payload = json.loads(text) if text.strip() else {}
@@ -10259,6 +10548,15 @@ def prototype_push(ref, folder, title=None, description=None):
         payload = {}
     if status == 401:
         print("Signum: authentication expired — run /awolve-spec:login", file=sys.stderr)
+        sys.exit(1)
+    if status == 409 and payload.get("error") == "stale_base":
+        latest = payload.get("latest")
+        newer = ", ".join(f"v{v.get('number')} by {v.get('pushedBy')}" for v in payload.get("newer") or [])
+        nxt = f"v{latest + 1}" if isinstance(latest, int) else "the next version"
+        print(f"Signum: push refused — this folder holds v{base}. The latest is v{latest}: {newer}.\n"
+              f"  Pull the latest (prototype pull {project}/{name}), or push with --force to make {nxt} "
+              "from this folder alone. Nothing is merged: what the newer versions changed is not in it.",
+              file=sys.stderr)
         sys.exit(1)
     if status != 201:
         detail = payload.get("errors") or [payload.get("error") or text[:300]]
@@ -10269,7 +10567,15 @@ def prototype_push(ref, folder, title=None, description=None):
             print(f"Signum: warning — {w}", file=sys.stderr)
     v = payload.get("version") or {}
     verb = "created" if payload.get("created") else "pushed"
-    print(f"Signum: {verb} {project}/{name} v{v.get('number')} ({v.get('fileCount')} files, {v.get('sizeBytes', 0) / 1024:.0f} KB)")
+    kept_source = f", with its source ({len(source_zip) / 1024:.0f} KB)" if source_zip is not None and v.get("hasSource") else ""
+    print(f"Signum: {verb} {project}/{name} v{v.get('number')} ({v.get('fileCount')} files, {v.get('sizeBytes', 0) / 1024:.0f} KB{kept_source})")
+    if source_zip is not None and not v.get("hasSource"):
+        print("Signum: warning — this Signum service is too old to keep a source. The version was pushed without it.", file=sys.stderr)
+    if isinstance(v.get("number"), int):
+        try:
+            prototype_note_write(note_folder, project, name, v["number"])
+        except OSError as e:
+            print(f"Signum: warning — could not write {PROTOTYPE_NOTE} in {note_folder}: {e}", file=sys.stderr)
     if payload.get("reviewPath"):
         print(f"Review: {service_url}{payload['reviewPath']}")
 
@@ -10447,8 +10753,16 @@ def prototype_main(args):
     if sub == "push":
         title = opt("--title")
         description = opt("--description")
+        source = opt("--source")
+        force = flag("--force")
         need(2)
-        prototype_push(rest[0], rest[1], title, description)
+        prototype_push(rest[0], rest[1], title, description, source=source, force=force)
+    elif sub == "pull":
+        version = opt("--version")
+        built = flag("--built")
+        force = flag("--force")
+        need(1)
+        prototype_pull(rest[0], rest[1] if len(rest) > 1 else None, version=version, built=built, force=force)
     elif sub == "list":
         as_json = flag("--json")
         need(1)

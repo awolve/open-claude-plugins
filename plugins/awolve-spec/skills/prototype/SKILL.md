@@ -16,10 +16,11 @@ Choose a prototype over a mockup when the review is about flow and state across 
 - In the project's code repo, under `prototypes/<name>/`, with `index.html` at the top of the folder. Never in the synced specs folder.
 - `<name>`: lower case letters, digits and `-`. It is the prototype's name in Signum too (`<project>/<name>`).
 - If the repo maps folders to owners or projects, add `prototypes/` there. Prototypes are not built or deployed with the app; check that no pipeline triggers on `prototypes/`.
+- **No code repo, or no access to it?** Start from Signum instead: `prototype pull <project>/<name>` unpacks the latest version into `prototypes/<name>/` in the current folder (see "Change a prototype you did not build" below).
 
 ## Build it
 
-- **Plain HTML, CSS and JavaScript.** One `index.html` with inline `<style>` and `<script>` is the default. Several files are fine; so is a framework, as long as you push the built output (the folder with `index.html`), not the source.
+- **Plain HTML, CSS and JavaScript.** One `index.html` with inline `<style>` and `<script>` is the default. Several files are fine; so is a framework, as long as you push the built output (the folder with `index.html`) and pass the source with `--source` (see "Push and review"). Without `--source`, the next person can only get the build output back, which nobody can edit.
 - **Relative paths only** (`app.js`, `img/logo.png`). The prototype is served under a path that holds an access token, so `/app.js` breaks.
 - **Screens in memory or in the hash** (`#alerts`), never with `history.pushState` to a real path. A reload of an unknown path is a 404.
 - **Everything in the folder.** Copy images, fonts and icons into it, or inline them. Images from another site may show as grey boxes in reviewers' screenshots, and `push` warns about them. A script from a CDN runs, but the prototype then depends on that site.
@@ -65,6 +66,34 @@ Then the loop, until nothing is open:
 4. `prototype reply <project>/<name> <n> "<what changed, in which version>"` for each comment you handled.
 
 Leave resolving to the reviewer. Commit the prototype folder in the repo like any other change, so the next person can change it.
+
+**A framework prototype:** push the build output and name the source, every time:
+
+```bash
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype push <project>/<name> prototypes/<name>/dist --source prototypes/<name>
+```
+
+Signum keeps the source with the version. Hidden files are kept, since a build often needs them (`.npmrc`, `.babelrc`); hidden folders, `node_modules/`, `.env` files and an `.npmrc` with a login token are left out, and the push prints each hidden file it left out. Read that list: if the build needs one of them, say so to the person. Never put a secret in a file that goes into the source. A plain HTML prototype needs no `--source`.
+
+## Change a prototype you did not build
+
+Anyone who may push to a prototype can get a version onto their computer, with or without the code repo:
+
+```bash
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype pull <project>/<name> [<folder>] [--version <n>]
+```
+
+1. Pull into an empty folder. It gives the source when the version has one, else the pushed files, and says which.
+2. If it gave a source: install and build it the way its `package.json` or README says, and check the result in a browser before changing anything.
+3. Make the change, check it locally, and push: the folder itself for plain HTML, or the build output with `--source <folder>` for a source.
+
+The person can also download a version as a zip from the prototype's page in Signum and unzip it; that works the same.
+
+**The note.** Pull and push write `.signum-prototype.json` in the folder: which version it holds. Leave it alone, never push or edit it by hand, and commit it when the folder is in a code repo.
+
+**"This folder holds v3. The latest is v5."** Someone pushed newer versions after this folder was pulled, and a push from it would bury their changes: Signum does not merge. Tell the person who pushed what, then pull the latest into a new folder and redo the change there. Push with `--force` only when the person says they want this folder to become the latest as it is.
+
+`prototype pull` refuses a folder that already holds files. `--force` empties the folder first (hidden files and `node_modules/` stay); say what will be removed and get a yes before using it.
 
 ## Status
 

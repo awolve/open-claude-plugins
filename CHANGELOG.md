@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.81.0 — 2026-12-08 — Björn Allvin
+
+- **`prototype pull <project>/<name> [<folder>] [--version <n>]`** unpacks a version into a folder, so you can change a prototype without the code repo it was built in: pull, change, push. It refuses a folder that already holds files; `--force` empties it first. A version can also be downloaded as a zip from the prototype's page in Signum.
+- **`prototype push ... --source <folder>`** keeps a framework prototype's source with the version. A pull then gives the source back, not the build output (`--built` gives the build output). Hidden files are kept in the source; hidden folders, `node_modules/`, `.env` files and an `.npmrc` with a login token are left out, and each hidden file left out is printed.
+- **A push from a folder that holds an older version than the latest is refused**, with the newer versions and who pushed them. `--force` pushes anyway and merges nothing. Pull and push leave a note in the folder, `.signum-prototype.json`, that says which version it holds; commit it when the folder is in a code repo. A folder without a note is pushed as before and gets one.
+- Needs a Signum service with prototype downloads (at Awolve: Signum spec 066, AC 29–36). Against an older service, `pull` says so, and a source that was not kept is called out.
+
 ## 0.80.0 — 2026-12-07 — Björn Allvin
 
 - **A session no longer waits for the session-start pull.** The pull now runs in its own process. The hook waits 3 seconds for it: a quick pull still reports what it found, and a longer one goes on in the background with one line saying so. Before, Claude Code held back the first prompt until the pull ended, and with many projects it hit the hook's 30 second limit every time and was cancelled half-way.

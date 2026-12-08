@@ -1,6 +1,6 @@
 ---
-description: Push a prototype folder to Signum as a new version, list a project's prototypes, read open review comments with their screenshots, and reply
-argument-hint: push <project>/<name> <folder> [--title "..."] [--description "..."] | list <project> | comments <project>/<name> [--open] | reply <project>/<name> <n> "<text>" | describe <project>/<name> ["<text>"] [--title "..."] [--status <status>]
+description: Push a prototype folder to Signum as a new version, pull a version back to a folder, list a project's prototypes, read open review comments with their screenshots, and reply
+argument-hint: push <project>/<name> <folder> [--title "..."] [--description "..."] [--source <folder>] [--force] | pull <project>/<name> [<folder>] [--version <n>] [--built] [--force] | list <project> | comments <project>/<name> [--open] | reply <project>/<name> <n> "<text>" | describe <project>/<name> ["<text>"] [--title "..."] [--status <status>]
 ---
 
 # /awolve-spec:prototype
@@ -12,7 +12,8 @@ A prototype is a small working app with fake data: several screens, state, and b
 Parse `$ARGUMENTS` and run the matching form:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."]
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."] [--source <folder>] [--force]
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype pull <project>/<name> [<folder>] [--version <n>] [--built] [--force]
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype list <project> [--json]
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype comments <project>/<name> [--open] [--json] [--no-screenshots]
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype reply <project>/<name> <n> "<text>"
@@ -20,6 +21,10 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype describe <project>/
 ```
 
 - **push:** sends every file in the folder (hidden files and `node_modules/` are left out) as the next version, v1 on the first push, which also creates the prototype with you as its owner. Refused before upload when the folder has no `index.html`, is over 10 MB, or holds more than 200 files; the message names the rule. A warning lists images loaded from another site: they may show as grey boxes in reviewers' screenshots, so prefer copying them into the folder. Prints the version and the review link. `--description` sets what the prototype is for, shown on its page; without it the description stays as it was. Pushing needs the developer or admin role on the project, or being the prototype's owner. A `done` or `archived` prototype refuses every push.
+  - `--source <folder>`: for a prototype built with a framework, where the pushed folder is build output. The source folder is kept with the version, so the next person can pull it and build again. Hidden files are kept in the source (a build often needs `.npmrc` or `.babelrc`). Left out: hidden folders, `node_modules/`, `.env` files (except `.env.example`), an `.npmrc` that holds a login token, links, and the pushed folder when it sits inside the source. Each hidden file left out is printed. The source may be at most 10 MB as a zip. A prototype written as plain HTML needs no `--source`: its pushed files are its source.
+  - **The note.** Every push and pull writes `.signum-prototype.json` in the folder (in the source folder when `--source` is used). It says which version the folder holds. It is never pushed. Commit it when the folder is in a code repo.
+  - **A push from an old version is refused.** When the note says the folder holds an older version than the latest, the push stops and names the newer versions and who pushed them. Tell the person, and pull the latest unless they say otherwise. `--force` pushes anyway: the result is the next version and holds only what is in the folder. Nothing is merged, so what the newer versions changed is gone from the latest. Use `--force` only when the person asks for it.
+- **pull:** unpacks a version into a folder, `prototypes/<name>` by default, the latest version unless `--version <n>` is given. It gives the source when the version was pushed with one, else the pushed files, and says which. `--built` gives the pushed files even when there is a source. A folder that already holds files is refused; `--force` empties it first (hidden files and `node_modules/` stay), so say what will be removed before using it. Pulling needs the same rights as pushing. A version can also be downloaded as a zip from the prototype's page in Signum; that zip carries the same note.
 - **list:** name, latest version, status (`draft`, `in_review`, `done`, `archived`), open comment count, owner, description, and linked features and items.
 - **comments:** every top-level comment with its number, screen, version, spot (as a share of the width and height, or "whole screen"), author, text and replies. `--open` keeps the unresolved ones. Screenshots are saved to `.signum/proto/<name>/c<n>.png` under the current folder and their paths printed, so you can open them with the Read tool. `--json` prints the comments as the service returns them, plus `screenshotFile`.
 - **reply:** adds a reply to comment `#n` as you.
@@ -33,8 +38,9 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py prototype describe <project>/
 
 ## The review loop
 
+0. No copy of the prototype on this computer? `pull <project>/<name>` first.
 1. Run `comments <project>/<name> --open` and read each screenshot.
-2. Fix the prototype in its folder in the code repo.
+2. Fix the prototype in its folder.
 3. `push` it as the next version.
 4. `reply` to each comment you handled, saying what changed and in which version. Leave resolving to the reviewer.
 

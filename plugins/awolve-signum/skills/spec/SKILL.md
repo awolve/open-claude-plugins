@@ -74,6 +74,7 @@ A prototype is a small working app with fake data that people click through and 
 
 - **It lives in the project's code repo**, by convention under `prototypes/<name>/` with `index.html` at the top, never in the synced specs folder. Signum stores each push as a numbered version that never changes.
 - **Report the screen.** Call `Signum.screen("<id>", "<label>")` on every screen change and register `Signum.onGoto(...)`, so comments land on the right screen and a click on a comment jumps there.
+- **No copy on this computer?** `prototype pull <project>/<name>` unpacks a version into a folder: its source when it was pushed with one (`push --source`, for a framework prototype), else the pushed files. A push from a folder that holds an older version than the latest is refused; `--force` overrides it and merges nothing, so use it only when the person asks.
 - **The loop:** `prototype comments <project>/<name> --open`, read each screenshot, fix the folder, `prototype push`, then `prototype reply` to each comment you handled with what changed and in which version. Leave resolving to the reviewer.
 - The `prototype` skill covers building one: relative paths, saved state keyed by version, screen ids, what breaks screenshots, and checking it before the first push. `/awolve-signum:prototype` has the full command forms, the push limits (10 MB, 200 files, `index.html` required) and the image warning.
 
@@ -158,7 +159,8 @@ Full subcommand surface:
 | `delete-comment <comment-id>` | Delete a spec-doc comment (author only). Hard delete, audited. Confirm with user before calling — visible. |
 | `comments <file-path>` / `comment <file-path> <body> [--inline --anchor <text>]` | Read / add comments |
 | `resolve-comment <comment-id>` | Resolve a comment |
-| `prototype push <project>/<name> <folder> [--title T] [--description T]` / `prototype list <project>` | Push a prototype folder as its next version / list a project's prototypes |
+| `prototype push <project>/<name> <folder> [--title T] [--description T] [--source <folder>] [--force]` / `prototype list <project>` | Push a prototype folder as its next version (`--source` keeps a framework prototype's source with it; `--force` pushes from a folder that holds an older version) / list a project's prototypes |
+| `prototype pull <project>/<name> [<folder>] [--version <n>] [--built] [--force]` | Unpack a version into a folder (`prototypes/<name>` by default): the source when it has one, else the pushed files. `--built` gives the pushed files anyway; `--force` empties the folder first |
 | `prototype describe <project>/<name> "<text>" [--title T]` | Set a prototype's description (`""` clears it) or title without a new version |
 | `prototype comments <project>/<name> [--open]` / `prototype reply <project>/<name> <n> "<text>"` | Review comments with screenshots saved locally / reply to one |
 | `suggestion create <spec-file> <copy> [--note "..."]` | Suggest the copy's text as the next version, without changing the document. The copy must be outside the synced folder. |
