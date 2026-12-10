@@ -59,7 +59,7 @@ class PushFrontmatterTest(unittest.TestCase):
     def _api(self, url, method="GET", headers=None, data=None):
         if method == "PUT":
             return 201, json.dumps({"documentId": "d1", "version": 2})
-        if url.endswith("/manifest"):
+        if url.split("?")[0].endswith("/manifest"):
             if self.manifest_status != 200:
                 return self.manifest_status, ""
             return 200, json.dumps({"documents": [{

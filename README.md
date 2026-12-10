@@ -122,6 +122,12 @@ Run `/awolve-signum:help` for the full list, or see below:
 |---------|-------------|
 | `/awolve-signum:prototype` | Push a prototype folder as a new version (`push`), get a version back to change it (`pull`), list a project's prototypes (`list`), read open review comments with their screenshots (`comments --open`), and reply (`reply`) |
 
+### Visuals
+
+| Command | Description |
+|---------|-------------|
+| `/awolve-signum:visual` | Create a Visual — a static HTML page reviewed with boxes and arrows (formerly a mockup) — in a feature or with no feature (`create`), set its status (`status`), move it (`move`), link it to items and epics (`link`, `unlink`), and list a project's Visuals (`list`) |
+
 ### Feedback users
 
 | Command | Description |

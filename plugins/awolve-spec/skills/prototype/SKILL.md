@@ -7,7 +7,7 @@ description: Build a click-through prototype for Signum — a small working app 
 
 A prototype is a small working app with made-up data: several screens, state that changes, and buttons that do something. Reviewers open it in Signum at full size, click through it, and pin comments to a screen and a spot. Each comment keeps the version it was made on and a screenshot of what the reviewer saw. Versions never change once pushed; a fix is a new push.
 
-Choose a prototype over a mockup when the review is about flow and state across screens: what happens after a click, what a list looks like once an item is handled. For one static screen, a mockup (the `mockup` skill) is quicker and easier to comment on.
+Choose a prototype over a Visual when the review is about flow and state across screens: what happens after a click, what a list looks like once an item is handled. For one static screen, a flow or a diagram, a Visual (the `visual` skill; Visuals were called mockups) is quicker and easier to comment on. A Visual can link straight to a prototype screen (`prototype:<name>#<screen>`).
 
 `example/index.html` beside this file is a complete two-screen prototype that does everything below.
 
@@ -39,6 +39,9 @@ Signum adds a small script to every HTML page it serves. It gives the page `wind
 | `Signum.version` | The version number being viewed. |
 
 - One id per screen that matters, not per record: all alert details are `detail`, labelled with the alert. A screen id that never changes groups the comments a reviewer expects to see together.
+- **A screen id is an address.** Visuals link to it (`prototype:<name>#<screen>`) and comments are grouped by it, so a new version keeps every id. If a screen is renamed, keep answering `onGoto` for its old id.
+- **A dialog drawn in the page can be its own screen.** Report it when it opens (`Signum.screen("confirm-delete", "Confirm delete")`) and report the screen underneath again when it closes. `onGoto("confirm-delete")` opens the screen underneath first, then the dialog, with the state it needs (which record is being deleted). Never use `window.open`: a new window opens outside the review page, where nobody can comment and nothing can jump to it.
+- **Outcomes the prototype cannot reach by itself.** When a button's result depends on state the prototype does not have (an item is in stock, or missing), show a small chooser when it is clicked, in a look that is clearly not part of the product (a dashed border and a label such as "Prototype: pick an outcome"), with one choice per outcome ("A: happy flow", "B: item missing"). Every outcome, and every dialog an outcome shows, is its own screen with its own id (`checkout`, `checkout-item-missing`), so comments on each stay apart and a Visual can link to each one. `onGoto` to an outcome's id sets up that outcome's state by itself, without the chooser. A ready-made chooser to copy: `example/outcome-chooser.html` beside this file.
 - A prototype that never calls `Signum.screen` gets one screen, `main`, and every comment lands there.
 - Opened locally, `window.Signum` does not exist. Guard every call (`window.Signum?.screen(...)`) so the file also works straight from disk.
 - **Saved state:** every prototype is served from the same site, so `localStorage` is shared between prototypes and versions. Key it by name and version (`"<name>-v" + Signum.version`), or a reviewer of v3 starts with v2's leftovers.
@@ -47,7 +50,7 @@ Signum adds a small script to every HTML page it serves. It gives the page `wind
 ## Check before pushing
 
 1. Open `index.html` locally (or serve the folder with any static server) and click every screen.
-2. Every screen change calls `Signum.screen`, and `onGoto` reaches every screen id you use.
+2. Every screen change calls `Signum.screen`, and `onGoto` reaches every screen id you use, dialogs and chooser outcomes included. Screen ids from the last version still work.
 3. No absolute paths, no files from outside the folder that matter.
 
 ## Push and review

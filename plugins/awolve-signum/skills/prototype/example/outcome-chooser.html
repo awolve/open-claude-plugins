@@ -1,0 +1,78 @@
+<!doctype html>
+<!--
+  Outcome chooser — copy into a prototype when a button's result depends on
+  state the prototype does not have (an item is in stock, or missing).
+
+  Clicking the button shows a small chooser in a look that is clearly not part
+  of the product. Each choice opens its own screen, with its own id, so
+  comments on each outcome stay apart and a Visual can link straight to one
+  (`prototype:<name>#checkout-item-missing`). `Signum.onGoto` sets an outcome
+  up by itself, without the chooser.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outcome chooser</title>
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; background: #fff; color: #0f172a; }
+  .screen { display: none; padding: 32px; }
+  .screen.on { display: block; }
+  .button { display: inline-block; padding: 10px 18px; border-radius: 8px; background: #0a2540; color: #fff; border: 0; font: inherit; cursor: pointer; }
+  /* The chooser: dashed and labelled, so nobody reviews it as product UI. */
+  .proto-chooser { position: absolute; z-index: 1000; min-width: 220px; padding: 8px; background: #fffbeb; border: 2px dashed #b45309; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.15); font: 13px system-ui, sans-serif; }
+  .proto-chooser b { display: block; margin: 2px 4px 6px; color: #92400e; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+  .proto-chooser button { display: block; width: 100%; text-align: left; margin: 2px 0; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; cursor: pointer; }
+  .proto-chooser button:hover { background: #fde68a; }
+</style>
+</head>
+<body>
+  <section class="screen on" id="cart">
+    <h1>Cart</h1>
+    <button class="button" id="to-checkout">Go to checkout</button>
+  </section>
+  <section class="screen" id="checkout">
+    <h1>Checkout</h1>
+    <p>Everything is in stock.</p>
+  </section>
+  <section class="screen" id="checkout-item-missing">
+    <h1>Checkout</h1>
+    <p>One item is no longer in stock.</p>
+  </section>
+
+<script>
+  const labels = { cart: "Cart", checkout: "Checkout", "checkout-item-missing": "Checkout — item missing" };
+
+  function show(id) {
+    document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === id));
+    window.Signum?.screen(id, labels[id]);
+  }
+
+  /** Show the chooser under `anchor`; each outcome is [label, screen id]. */
+  function chooseOutcome(anchor, outcomes) {
+    document.querySelector(".proto-chooser")?.remove();
+    const box = document.createElement("div");
+    box.className = "proto-chooser";
+    box.innerHTML = "<b>Prototype: pick an outcome</b>";
+    for (const [label, id] of outcomes) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = () => { box.remove(); show(id); };
+      box.appendChild(b);
+    }
+    const r = anchor.getBoundingClientRect();
+    box.style.left = `${r.left + window.scrollX}px`;
+    box.style.top = `${r.bottom + window.scrollY + 6}px`;
+    document.body.appendChild(box);
+  }
+
+  document.getElementById("to-checkout").onclick = (e) => chooseOutcome(e.currentTarget, [
+    ["A: happy flow", "checkout"],
+    ["B: item missing", "checkout-item-missing"],
+  ]);
+
+  // A comment or a Visual's link opens an outcome directly, without the chooser.
+  window.Signum?.onGoto((id) => { if (labels[id]) show(id); });
+  show("cart");
+</script>
+</body>
+</html>

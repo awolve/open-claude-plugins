@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.84.0 — 2026-12-10 — Björn Allvin
+
+- **Mockups are now Visuals.** Signum calls a static HTML page reviewed with boxes and arrows a Visual, under `visuals/` instead of `mockups/`. The sync handles both: a pull moves each `mockups/<name>.html` file the service has renamed to `visuals/<name>.html`, keeping its sync header, and removes the emptied `mockups/` folder. A file with unsynced edits stays where it is until they are pushed.
+- **A Visual can belong to no feature.** It then lives at `<specs folder>/visuals/<name>.html`, beside the feature folders, and the pull fetches it too. A Visual moved between features on the service follows on the next pull.
+- **`visual` command** (`/awolve-signum:visual`): `create` (in a feature or with no feature), `status` (Draft, In review, Done, Archived; the owner sets it), `move`, `link` / `unlink` an item (`#N`) or an epic (`E<n>`), and `list`. `create-doc … mockups/<name>.html` registers `visuals/<name>.html`.
+- **A locked Visual says so.** A push to a Visual that is Done or Archived stops with "… is Done. Its owner sets it back to In review to change it." instead of a version conflict.
+- **`visual` skill** replaces the `mockup` skill (which now points to it): where a Visual lives, the link rules (inside a feature; from a Visual with no feature to any Visual, `<feature-folder>/<name>.html`), and `prototype:<name>#<screen>` links to a prototype screen.
+- **`prototype` skill:** a screen id is an address that Visuals link to, so a new version keeps it; a dialog drawn in the page can be its own screen; never `window.open`; and an outcome chooser for results the prototype cannot reach by itself, each outcome its own screen.
+
 ## 0.83.0 — 2026-12-08 — Björn Allvin
 
 - **`projects` lists the projects you can reach** (`/awolve-signum:projects`), with the id every other command takes. It needs a login but no local config, so a new user can find their project id right after logging in.

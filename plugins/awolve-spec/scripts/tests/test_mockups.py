@@ -318,25 +318,33 @@ class CreateDocTest(unittest.TestCase):
         return 404, ""
 
     def test_mockup_is_registered_with_full_name(self):
+        # Spec 067: a mockups/ name is registered as the Visual visuals/<name>.html.
         specs_cli.create_document("demo", "001-thing", "mockups/login.html")
-        self.assertEqual(self.posts[0]["filename"], "mockups/login.html")
+        self.assertEqual(self.posts[0]["filename"], "visuals/login.html")
         self.assertIn('<meta name="signum:design-width" content="1280">', self.posts[0]["content"])
         self.assertNotIn("spec_doc_id", self.posts[0]["content"])
-        with open(os.path.join(self.feature, "mockups", "login.html"), encoding="utf-8") as f:
+        with open(os.path.join(self.feature, "visuals", "login.html"), encoding="utf-8") as f:
             text = f.read()
         self.assertTrue(text.startswith("<!--\n---\nspec_doc_id: doc1\nspec_version: 1\n---\n-->\n"))
 
     def test_existing_mockup_keeps_its_html(self):
+        # Spec 067: the page written under mockups/ moves to visuals/ with its HTML.
         os.makedirs(os.path.join(self.feature, "mockups"))
         path = os.path.join(self.feature, "mockups", "dashboard.html")
         with open(path, "w", encoding="utf-8") as f:
             f.write(HTML_BODY)
         specs_cli.create_document("demo", "001-thing", "mockups/dashboard")
-        self.assertEqual(self.posts[0], {"filename": "mockups/dashboard.html", "content": HTML_BODY})
-        with open(path, encoding="utf-8") as f:
+        self.assertEqual(self.posts[0], {"filename": "visuals/dashboard.html", "content": HTML_BODY})
+        self.assertFalse(os.path.exists(path))
+        with open(os.path.join(self.feature, "visuals", "dashboard.html"), encoding="utf-8") as f:
             meta, body = specs_cli.parse_frontmatter(f.read())
         self.assertEqual(meta["spec_doc_id"], "doc1")
         self.assertEqual(body, HTML_BODY)
+
+    def test_a_visual_is_registered_under_visuals(self):
+        specs_cli.create_document("demo", "001-thing", "visuals/flow")
+        self.assertEqual(self.posts[0]["filename"], "visuals/flow.html")
+        self.assertTrue(os.path.isfile(os.path.join(self.feature, "visuals", "flow.html")))
 
     def test_bad_mockup_names_are_refused(self):
         for bad in ("mockups/Login.html", "mockups/a/b.html", "login.html", "mockups/-x.html"):

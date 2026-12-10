@@ -21,7 +21,7 @@ If you're going to spec it, spec it properly. There is one spec format with thre
 
 These are the only spec document names. Other files in the folder are supporting material (diagrams, schemas) — only valid if referenced by one of the three.
 
-Visual mockups and wireframes are documents too: static HTML pages under `mockups/` (`mockups/login.html`), with versions, status and comments of their own. The `mockup` skill covers how to write and register them.
+Visuals (mockups, wireframes, flows, diagrams) are documents too: static HTML pages under `visuals/` (`visuals/login.html`), with versions, an owner, a status and box-and-arrow comments of their own. A Visual belongs to a feature (`<feature>/visuals/`) or to no feature (`<specs>/visuals/`). The `visual` skill covers how to write and register them; they were called mockups, under `mockups/`, before.
 
 ### Commands — spec creation
 
@@ -70,7 +70,7 @@ A suggestion is a proposed next version of a document. It changes nothing until 
 
 ### Prototypes
 
-A prototype is a small working app with fake data that people click through and comment on before a feature is built. Use it instead of a mockup when the review is about flow and state across several screens, not about one static page.
+A prototype is a small working app with fake data that people click through and comment on before a feature is built. Use it instead of a Visual when the review is about flow and state across several screens, not about one static page.
 
 - **It lives in the project's code repo**, by convention under `prototypes/<name>/` with `index.html` at the top, never in the synced specs folder. Signum stores each push as a numbered version that never changes.
 - **Report the screen.** Call `Signum.screen("<id>", "<label>")` on every screen change and register `Signum.onGoto(...)`, so comments land on the right screen and a click on a comment jumps there.

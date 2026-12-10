@@ -28,6 +28,10 @@ Usage:
                                          comments <project>/<name> [--open], reply <project>/<name> <n> "<text>",
                                          describe <project>/<name> "<text>" [--title "..."]
                                          — `prototype --help`
+    specs-cli.py visual create <project> [<feature>] <name>
+                                       — A new Visual (static HTML, box/arrow review); with no feature it lives
+                                         in the project; also: status <path> <status>, move <path> <feature>|--no-feature,
+                                         link|unlink <path> '#N'|E<n>, list <project> — `visual --help`
     specs-cli.py cleanup-synced-tree [--dry-run] [--include-venv]
                                        — Purge legacy in-tree sync/build artifacts (.remote, conflict copies,
                                          .specs-trash/, and with --include-venv, _gen/.venv/)
@@ -50,7 +54,7 @@ Usage:
                                          Keeps the item's title and status; refuses an epic or a linked item
     specs-cli.py create-doc <project-id> <feature-name> <filename>
                                        — Add a document to an existing feature
-                                         (<name>.md, or a mockup mockups/<name>.html)
+                                         (<name>.md, or a Visual visuals/<name>.html)
     specs-cli.py rename-feature <project-id> <old-name> <new-name>
                                        — Rename a feature folder and update the service
     specs-cli.py rename-doc <file-path> <new-filename>
@@ -304,8 +308,15 @@ HTML_FM_PATTERN = re.compile(
     re.DOTALL,
 )
 
-# A mockup's filename relative to its feature folder (spec 062).
-MOCKUP_FILENAME = re.compile(r"^mockups/[a-z0-9][a-z0-9._-]*\.html$")
+# A Visual's filename (spec 067): `visuals/<name>.html`, relative to its
+# feature folder, or to the project's specs folder for a Visual with no
+# feature. Spec 062 called them mockups and kept them under `mockups/`; a
+# service from before spec 067 still names them so, and the sync reads both.
+VISUAL_FILENAME = re.compile(r"^visuals/[a-z0-9][a-z0-9._-]*\.html$")
+LEGACY_MOCKUP_FILENAME = re.compile(r"^mockups/[a-z0-9][a-z0-9._-]*\.html$")
+VISUAL_FOLDERS = ("visuals", "mockups")
+# Spec 062's name, kept for callers and tests that still use it.
+MOCKUP_FILENAME = LEGACY_MOCKUP_FILENAME
 
 
 def is_html_doc(path):
@@ -313,19 +324,31 @@ def is_html_doc(path):
     return bool(path) and path.lower().endswith(".html")
 
 
-def is_mockup_path(path):
-    """True for `<anything>/mockups/<name>.html`, the only HTML a spec tree syncs."""
+def is_visual_path(path):
+    """True for `<anything>/visuals/<name>.html` (or the older `mockups/`), the only HTML a spec tree syncs."""
     if not path or not path.endswith(".html"):
         return False
-    return os.path.basename(os.path.dirname(path)) == "mockups"
+    return os.path.basename(os.path.dirname(path)) in VISUAL_FOLDERS
+
+
+# Spec 062's name, kept for callers and tests that still use it.
+is_mockup_path = is_visual_path
+
+
+def _json_or_none(text):
+    """A response body as JSON, or None when it is not JSON."""
+    try:
+        return json.loads(text) if text and str(text).strip() else None
+    except (ValueError, TypeError):
+        return None
 
 
 def is_spec_file(path):
-    """A file the sync handles: any `.md`, or a mockup under `mockups/`."""
+    """A file the sync handles: any `.md`, or a Visual under `visuals/` (or `mockups/`)."""
     name = os.path.basename(path)
     if name.startswith("."):
         return False
-    return name.endswith(".md") or is_mockup_path(path)
+    return name.endswith(".md") or is_visual_path(path)
 
 
 def _match_header(content):
@@ -1390,6 +1413,50 @@ def service_status():
 # Pull (single project)
 # ---------------------------------------------------------------------------
 
+def _has_local_drift(path):
+    """True when the file was changed since its last sync (its body no longer matches `last_synced_hash`)."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read()
+    except (IOError, OSError):
+        return True
+    meta, _ = parse_frontmatter(content)
+    synced = meta.get("last_synced_hash")
+    return bool(synced) and synced != file_content_hash(content)
+
+
+def _follow_moved_doc(doc_id, local_path, local_index, specs_path, project_id, quiet=False):
+    """Spec 067: a document the service now names elsewhere (a mockup that
+    became `visuals/<name>.html`, a Visual moved between features) moves to
+    its new local path, keeping its sync header. A file with unsynced edits
+    is left where it is: the push sends it first, and a later pull moves it.
+    An old copy beside an existing new one (an older plugin pulled both) goes
+    to the trash. An emptied `mockups/` or `visuals/` folder is removed.
+    Returns True when a file moved or was cleared away."""
+    old_path = local_index.get(doc_id)
+    if not old_path or os.path.abspath(old_path) == os.path.abspath(local_path) or not os.path.isfile(old_path):
+        return False
+    if _has_local_drift(old_path):
+        if not quiet:
+            print(f"Signum: '{old_path}' now lives at '{local_path}' on the service; it has unsynced edits, so it stays until they are pushed", file=sys.stderr)
+        return False
+    try:
+        if os.path.exists(local_path):
+            conflict_store.trash_move(project_id, old_path, specs_path)
+        else:
+            os.makedirs(os.path.dirname(local_path), exist_ok=True)
+            os.replace(old_path, local_path)
+        local_index[doc_id] = local_path
+        old_dir = os.path.dirname(old_path)
+        if os.path.basename(old_dir) in VISUAL_FOLDERS and os.path.isdir(old_dir) and not os.listdir(old_dir):
+            os.rmdir(old_dir)
+        return True
+    except OSError as e:
+        if not quiet:
+            print(f"Signum: could not move '{old_path}' to '{local_path}' — {e}", file=sys.stderr)
+        return False
+
+
 def _scan_local_specs(specs_path):
     """Walk a specs directory and index existing files by spec_doc_id.
 
@@ -1516,7 +1583,9 @@ def pull_project(
         "cursor": None,
     }
 
-    manifest_url = f"{service_url}/api/sync/projects/{project_id}/manifest"
+    # Spec 067: `visuals=1` asks for Visuals with no feature too (entries with
+    # `feature: null`); a service from before spec 067 ignores it.
+    manifest_url = f"{service_url}/api/sync/projects/{project_id}/manifest?visuals=1"
     try:
         status, body = api_request(manifest_url, headers=headers)
     except ConnectionError as e:
@@ -1552,6 +1621,8 @@ def pull_project(
 
     # Index remote doc ids so we can find local orphans at the end.
     remote_doc_ids = {doc["id"] for doc in documents}
+    # Spec 067: where each document lives locally today, to follow renames.
+    moved_index = _scan_local_specs(specs_path)
 
     for doc in documents:
         doc_id = doc["id"]
@@ -1563,8 +1634,12 @@ def pull_project(
         doc_status = doc.get("doc_status", "")
         source_url = doc.get("source_url", "")
 
-        local_dir = os.path.join(specs_path, feature_name)
+        # Spec 067: a Visual with no feature (`feature: null`) lives at
+        # `<specs>/visuals/<name>.html`, beside the feature folders.
+        local_dir = specs_path if feature_name is None else os.path.join(specs_path, feature_name)
         local_path = os.path.join(local_dir, filename)
+        if _follow_moved_doc(doc_id, local_path, moved_index, specs_path, project_id, quiet=quiet):
+            report["moved"] = report.get("moved", 0) + 1
 
         # ---- Hash-match fast path ----
         if os.path.isfile(local_path):
@@ -2232,7 +2307,7 @@ def _synced_status_fields(service_url, headers, project_id, doc_id):
     get_headers = {k: v for k, v in headers.items() if k != "Content-Type"}
     try:
         status, body = api_request(
-            f"{service_url}/api/sync/projects/{project_id}/manifest", headers=get_headers)
+            f"{service_url}/api/sync/projects/{project_id}/manifest?visuals=1", headers=get_headers)
         if status != 200:
             return {}
         docs = json.loads(body).get("documents", [])
@@ -2340,6 +2415,11 @@ def push(file_path, base_version_override=None):
         sys.exit(1)
 
     if status_code == 409:
+        # Spec 067: a Done or Archived Visual takes no new versions.
+        locked = _json_or_none(resp_body)
+        if isinstance(locked, dict) and locked.get("code") == "visual_locked":
+            print(f"Signum: not pushed — {locked.get('error', 'this Visual is locked')}", file=sys.stderr)
+            return False
         print(f"Signum: CONFLICT — remote has newer version. Pull first.", file=sys.stderr)
         return False
     if status_code == 401:
@@ -2822,8 +2902,9 @@ def handle_post_tool_use():
     if not proj:
         return
 
-    # HTML syncs only as a mockup (`<feature>/mockups/<name>.html`, spec 062).
-    if is_html_doc(file_path) and not is_mockup_path(file_path):
+    # HTML syncs only as a Visual: `<feature>/visuals/<name>.html`, or
+    # `<specs>/visuals/<name>.html` with no feature (spec 067; `mockups/` before it).
+    if is_html_doc(file_path) and not is_visual_path(file_path):
         return
 
     # Check that file has spec frontmatter
@@ -7816,16 +7897,20 @@ def create_feature(project_id, name, initial_status="specifying", description=No
 
 
 def _normalise_doc_filename(filename):
-    """The filename create-doc registers: `<name>.md`, or a mockup
-    `mockups/<name>.html` (spec 062). Exits on a malformed mockup name, so a
-    typo never quietly becomes a markdown file."""
-    if filename.startswith("mockups/") or filename.endswith(".html"):
+    """The filename create-doc registers: `<name>.md`, or a Visual
+    `visuals/<name>.html` (spec 067; spec 062's `mockups/<name>.html` is
+    taken as the same Visual). Exits on a malformed Visual name, so a typo
+    never quietly becomes a markdown file."""
+    if filename.startswith(("visuals/", "mockups/")) or filename.endswith(".html"):
         if not filename.endswith(".html"):
             filename = f"{filename}.html"
-        if not MOCKUP_FILENAME.match(filename):
+        if filename.startswith("mockups/"):
+            filename = "visuals/" + filename[len("mockups/"):]
+            print(f"Signum: mockups are now Visuals — registering {filename}", file=sys.stderr)
+        if not VISUAL_FILENAME.match(filename):
             print(
-                f"Signum: '{filename}' is not a valid mockup name — use "
-                "mockups/<name>.html (lower case letters, digits, '.', '_', '-'; no subfolders)",
+                f"Signum: '{filename}' is not a valid Visual name — use "
+                "visuals/<name>.html (lower case letters, digits, '.', '_', '-'; no subfolders)",
                 file=sys.stderr,
             )
             sys.exit(1)
@@ -7853,7 +7938,7 @@ def _mockup_placeholder(title):
 
 
 def create_document(project_id, feature_name, filename):
-    """Add a document to an existing feature (`<name>.md` or `mockups/<name>.html`)."""
+    """Add a document to an existing feature (`<name>.md` or a Visual `visuals/<name>.html`)."""
     cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
@@ -7870,6 +7955,7 @@ def create_document(project_id, feature_name, filename):
 
     feature_id = f"{project_id}/{feature_name}"
 
+    requested = filename
     filename = _normalise_doc_filename(filename)
 
     local_dir = os.path.join(specs_path, feature_name)
@@ -7879,6 +7965,15 @@ def create_document(project_id, feature_name, filename):
         sys.exit(1)
 
     local_path = os.path.join(local_dir, filename)
+    # Spec 067: a page written under `mockups/` is registered as a Visual and
+    # moves to `visuals/` with it.
+    if requested.startswith("mockups/"):
+        old_path = os.path.join(local_dir, "mockups", os.path.basename(filename))
+        if os.path.isfile(old_path) and not os.path.exists(local_path):
+            os.makedirs(os.path.dirname(local_path), exist_ok=True)
+            os.replace(old_path, local_path)
+            if not os.listdir(os.path.dirname(old_path)):
+                os.rmdir(os.path.dirname(old_path))
     if is_html_doc(filename):
         title = os.path.basename(filename)[: -len(".html")].replace("-", " ").title()
         placeholder = _mockup_placeholder(title)
@@ -8101,10 +8196,10 @@ def rename_document(file_path, new_filename):
         print(f"Signum: file not found: {file_path}", file=sys.stderr)
         sys.exit(1)
 
-    if is_mockup_path(abs_path):
-        # A mockup stays a mockup: the service name keeps `mockups/`.
-        if not new_filename.startswith("mockups/"):
-            new_filename = f"mockups/{os.path.basename(new_filename)}"
+    if is_visual_path(abs_path):
+        # A Visual stays a Visual: the service name keeps `visuals/` (spec 067).
+        if not new_filename.startswith(("visuals/", "mockups/")):
+            new_filename = f"visuals/{os.path.basename(new_filename)}"
         new_filename = _normalise_doc_filename(new_filename)
     elif not new_filename.endswith(".md"):
         new_filename = f"{new_filename}.md"
@@ -8138,8 +8233,13 @@ def rename_document(file_path, new_filename):
         print(f"Signum: failed to rename document (HTTP {status_code}): {resp_body}", file=sys.stderr)
         sys.exit(1)
 
-    local_name = os.path.basename(new_filename) if is_mockup_path(abs_path) else new_filename
-    new_path = os.path.join(os.path.dirname(abs_path), local_name)
+    if is_visual_path(abs_path):
+        # Into `visuals/` beside the old folder (a not yet moved `mockups/` file moves with the rename).
+        new_dir = os.path.join(os.path.dirname(os.path.dirname(abs_path)), "visuals")
+        os.makedirs(new_dir, exist_ok=True)
+        new_path = os.path.join(new_dir, os.path.basename(new_filename))
+    else:
+        new_path = os.path.join(os.path.dirname(abs_path), new_filename)
     os.rename(abs_path, new_path)
 
     print(f"Signum: renamed '{os.path.basename(abs_path)}' → '{new_filename}'")
@@ -10787,6 +10887,187 @@ def prototype_describe(ref, description=None, title=None, status=None):
         print(f"    {payload.get('description') or '(no description)'}")
 
 
+# ---------------------------------------------------------------------------
+# Visuals (spec 067) — a static HTML page reviewed with boxes and arrows, in a
+# feature (`<feature>/visuals/<name>.html`) or in the project with no feature
+# (`<specs>/visuals/<name>.html`). Versions, comments, reviews and
+# suggestions go through the document commands; these are the rest.
+# ---------------------------------------------------------------------------
+
+VISUAL_USAGE = """Usage:
+  specs-cli.py visual create <project> [<feature>] <name>     — a new Visual, Draft, owned by you (no feature: the project only)
+  specs-cli.py visual status <path> <draft|in_review|done|archived>   — the owner only; done and archived lock it
+  specs-cli.py visual move <path> <feature>|--no-feature        — into a feature, to another, or out of all
+  specs-cli.py visual link <path> '#N'|E<n>                     — link an item or an epic
+  specs-cli.py visual unlink <path> '#N'|E<n>
+  specs-cli.py visual list <project>                            — every Visual, with feature, status and open comments"""
+
+
+def _visual_context(path):
+    """(cfg, headers, project, doc_id, abs_path) for a local Visual file, or exits."""
+    cfg = config.read_api_config()
+    if not cfg:
+        print("Signum: no config found", file=sys.stderr)
+        sys.exit(1)
+    headers = auth.get_headers()
+    if not headers:
+        print("Signum: not authenticated — run /awolve-signum:login first", file=sys.stderr)
+        sys.exit(1)
+    abs_path = os.path.abspath(path)
+    if not is_visual_path(abs_path) or not os.path.isfile(abs_path):
+        print(f"Signum: {path} is not a Visual (visuals/<name>.html)", file=sys.stderr)
+        sys.exit(1)
+    proj = config.find_project_for_file(cfg, abs_path)
+    if not proj:
+        print(f"Signum: {path} is not inside any configured specs path", file=sys.stderr)
+        sys.exit(1)
+    with open(abs_path, "r", encoding="utf-8") as f:
+        meta, _ = parse_frontmatter(f.read(4096))
+    doc_id = meta.get("spec_doc_id")
+    if not doc_id:
+        print(f"Signum: {path} is not registered yet — run: specs-cli.py visual create", file=sys.stderr)
+        sys.exit(1)
+    return cfg, headers, proj, doc_id, abs_path
+
+
+def _visual_ref(ref):
+    """`#7` or `7` → ("item", "#7"); `E3` → ("epic", "E3"); else exits."""
+    r = str(ref).strip()
+    if re.match(r"^[Ee]\d+$", r):
+        return "epic", r.upper()
+    if re.match(r"^#?\d+$", r):
+        return "item", r if r.startswith("#") else f"#{r}"
+    print(f"Signum: '{ref}' is not an item (#N) or an epic (E<n>)", file=sys.stderr)
+    sys.exit(1)
+
+
+def _visual_call(url, method, headers, data=None):
+    try:
+        status, body = api_request(url, method=method, headers={**headers, "Content-Type": "application/json"}, data=data)
+    except ConnectionError as e:
+        print(f"Signum: request failed — {e}", file=sys.stderr)
+        sys.exit(1)
+    parsed = _json_or_none(body)
+    if status >= 400:
+        msg = parsed.get("message") or parsed.get("error") if isinstance(parsed, dict) else body
+        print(f"Signum: {msg} (HTTP {status})", file=sys.stderr)
+        sys.exit(1)
+    return parsed
+
+
+def visual_create(project_id, feature_name, name):
+    """A new Visual. In a feature it is create-doc's `visuals/<name>.html`;
+    with no feature it lives at `<specs>/visuals/<name>.html`."""
+    if feature_name:
+        return create_document(project_id, feature_name, f"visuals/{name}")
+    cfg = config.read_api_config()
+    if not cfg:
+        print("Signum: no config found", file=sys.stderr)
+        sys.exit(1)
+    headers = auth.get_headers()
+    if not headers:
+        print("Signum: not authenticated — run /awolve-signum:login first", file=sys.stderr)
+        sys.exit(1)
+    proj = _find_project(cfg, project_id)
+    filename = _normalise_doc_filename(f"visuals/{name}" if not name.startswith(("visuals/", "mockups/")) else name)
+    local_path = os.path.join(proj["path"], filename)
+    content = None
+    if os.path.isfile(local_path):
+        with open(local_path, "r", encoding="utf-8") as f:
+            meta, body = parse_frontmatter(f.read())
+        if meta.get("spec_doc_id"):
+            print(f"Signum: {filename} already tracked (doc_id: {meta['spec_doc_id']})", file=sys.stderr)
+            return
+        content = body.strip() or None
+    if content is None:
+        content = _mockup_placeholder(os.path.basename(filename)[: -len(".html")].replace("-", " ").title())
+    import urllib.parse
+    resp = _visual_call(f"{cfg['service_url']}/api/projects/{urllib.parse.quote(project_id, safe='')}/visuals",
+                        "POST", headers, {"name": os.path.basename(filename), "content": content})
+    doc_id = resp.get("id")
+    os.makedirs(os.path.dirname(local_path), exist_ok=True)
+    with open(local_path, "w", encoding="utf-8") as f:
+        f.write(render_frontmatter({"spec_doc_id": doc_id, "spec_version": 1}, f"\n{content}\n", local_path))
+    print(f"Signum: created Visual '{filename}' in '{project_id}' (no feature; Draft, owned by you)")
+    print(f"  path: {local_path}")
+    print(f"  doc_id: {doc_id}")
+
+
+def visual_status(path, status):
+    cfg, headers, _, doc_id, _ = _visual_context(path)
+    resp = _visual_call(f"{cfg['service_url']}/api/visuals/{doc_id}", "PATCH", headers, {"status": status})
+    print(f"Signum: {os.path.basename(path)} is now {resp.get('status', status)}")
+
+
+def visual_move(path, feature_name):
+    """Move on the service, then move the local file to its new home."""
+    cfg, headers, proj, doc_id, abs_path = _visual_context(path)
+    _visual_call(f"{cfg['service_url']}/api/visuals/{doc_id}", "PATCH", headers, {"feature": feature_name})
+    home = os.path.join(proj["path"], feature_name) if feature_name else proj["path"]
+    new_path = os.path.join(home, "visuals", os.path.basename(abs_path))
+    if os.path.abspath(new_path) != abs_path:
+        os.makedirs(os.path.dirname(new_path), exist_ok=True)
+        os.replace(abs_path, new_path)
+        old_dir = os.path.dirname(abs_path)
+        if os.path.isdir(old_dir) and not os.listdir(old_dir):
+            os.rmdir(old_dir)
+    print(f"Signum: moved {os.path.basename(abs_path)} {'into ' + feature_name if feature_name else 'out of its feature'}")
+    print(f"  path: {new_path}")
+
+
+def visual_link(path, ref, remove=False):
+    cfg, headers, _, doc_id, _ = _visual_context(path)
+    entity_type, entity_id = _visual_ref(ref)
+    import urllib.parse
+    url = f"{cfg['service_url']}/api/visuals/{doc_id}/links"
+    if remove:
+        resp = _visual_call(f"{url}?entityType={entity_type}&entityId={urllib.parse.quote(entity_id, safe='')}", "DELETE", headers)
+    else:
+        resp = _visual_call(url, "POST", headers, {"entityType": entity_type, "entityId": entity_id})
+    links = resp.get("links", []) if isinstance(resp, dict) else []
+    shown = ", ".join(f"{'E' if l['entityType'] == 'epic' else '#'}{l.get('number')} {l.get('title', '')}" for l in links) or "none"
+    print(f"Signum: {os.path.basename(path)} links: {shown}")
+
+
+def visual_list(project_id):
+    cfg = config.read_api_config()
+    headers = auth.get_headers() if cfg else None
+    if not cfg or not headers:
+        print("Signum: not configured or not authenticated", file=sys.stderr)
+        sys.exit(1)
+    import urllib.parse
+    resp = _visual_call(f"{cfg['service_url']}/api/projects/{urllib.parse.quote(project_id, safe='')}/visuals", "GET", headers)
+    visuals = resp.get("visuals", []) if isinstance(resp, dict) else []
+    if not visuals:
+        print(f"Signum: no Visuals in '{project_id}'")
+        return
+    for v in visuals:
+        home = v.get("featureName") or "(no feature)"
+        opened = f" · {v['openComments']} open" if v.get("openComments") else ""
+        print(f"  {home}/visuals/{v['name']}  {v['status']}{opened}")
+
+
+def visual_main(args):
+    """`specs-cli.py visual <sub> ...` — args start after 'visual'."""
+    if not args or args[0] in ("-h", "--help"):
+        print(VISUAL_USAGE)
+        return
+    sub, rest = args[0], args[1:]
+    if sub == "create" and len(rest) in (2, 3):
+        visual_create(rest[0], rest[1] if len(rest) == 3 else None, rest[-1])
+    elif sub == "status" and len(rest) == 2:
+        visual_status(rest[0], rest[1])
+    elif sub == "move" and len(rest) == 2:
+        visual_move(rest[0], None if rest[1] == "--no-feature" else rest[1])
+    elif sub in ("link", "unlink") and len(rest) == 2:
+        visual_link(rest[0], rest[1], remove=(sub == "unlink"))
+    elif sub == "list" and len(rest) == 1:
+        visual_list(rest[0])
+    else:
+        print(VISUAL_USAGE, file=sys.stderr)
+        sys.exit(1)
+
+
 def prototype_main(args):
     """`specs-cli.py prototype <sub> ...` — args start after 'prototype'."""
     if not args or args[0] in ("-h", "--help"):
@@ -11934,6 +12215,8 @@ def main():
         suggestion_main(args[1:])
     elif cmd == "prototype":
         prototype_main(args[1:])
+    elif cmd == "visual":
+        visual_main(args[1:])
     elif cmd == "comments":
         if len(args) < 2:
             print("Usage: specs-cli.py comments <file-path> [--json]", file=sys.stderr)
