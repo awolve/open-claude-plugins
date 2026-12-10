@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.84.1 — 2026-12-10 — Björn Allvin
+
+- **A pull clears the old copy an older plugin left behind.** When a plugin from before 0.84.0 pulled a renamed Visual, it wrote `visuals/<name>.html` and kept `mockups/<name>.html` beside it. 0.84.0 only noticed that when the old copy happened to be found last; now every copy is checked, and an old one without unsynced edits goes to the trash. One with unsynced edits stays, and the pull says so.
+
 ## 0.84.0 — 2026-12-10 — Björn Allvin
 
 - **Mockups are now Visuals.** Signum calls a static HTML page reviewed with boxes and arrows a Visual, under `visuals/` instead of `mockups/`. The sync handles both: a pull moves each `mockups/<name>.html` file the service has renamed to `visuals/<name>.html`, keeping its sync header, and removes the emptied `mockups/` folder. A file with unsynced edits stays where it is until they are pushed.

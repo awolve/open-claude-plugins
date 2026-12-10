@@ -1432,29 +1432,36 @@ def _follow_moved_doc(doc_id, local_path, local_index, specs_path, project_id, q
     is left where it is: the push sends it first, and a later pull moves it.
     An old copy beside an existing new one (an older plugin pulled both) goes
     to the trash. An emptied `mockups/` or `visuals/` folder is removed.
-    Returns True when a file moved or was cleared away."""
-    old_path = local_index.get(doc_id)
-    if not old_path or os.path.abspath(old_path) == os.path.abspath(local_path) or not os.path.isfile(old_path):
-        return False
-    if _has_local_drift(old_path):
-        if not quiet:
-            print(f"Signum: '{old_path}' now lives at '{local_path}' on the service; it has unsynced edits, so it stays until they are pushed", file=sys.stderr)
-        return False
-    try:
-        if os.path.exists(local_path):
-            conflict_store.trash_move(project_id, old_path, specs_path)
-        else:
-            os.makedirs(os.path.dirname(local_path), exist_ok=True)
-            os.replace(old_path, local_path)
-        local_index[doc_id] = local_path
-        old_dir = os.path.dirname(old_path)
-        if os.path.basename(old_dir) in VISUAL_FOLDERS and os.path.isdir(old_dir) and not os.listdir(old_dir):
-            os.rmdir(old_dir)
-        return True
-    except OSError as e:
-        if not quiet:
-            print(f"Signum: could not move '{old_path}' to '{local_path}' — {e}", file=sys.stderr)
-        return False
+    Returns True when a file moved or was cleared away.
+
+    `local_index` maps doc id to its local path, or to every local copy
+    (`_scan_local_spec_paths`)."""
+    found = local_index.get(doc_id)
+    copies = found if isinstance(found, list) else ([found] if found else [])
+    target = os.path.abspath(local_path)
+    others = [p for p in copies if os.path.abspath(p) != target and os.path.isfile(p)]
+    changed = False
+    for old_path in others:
+        if _has_local_drift(old_path):
+            if not quiet:
+                print(f"Signum: '{old_path}' now lives at '{local_path}' on the service; it has unsynced edits, so it stays until they are pushed", file=sys.stderr)
+            continue
+        try:
+            if os.path.exists(local_path):
+                conflict_store.trash_move(project_id, old_path, specs_path)
+            else:
+                os.makedirs(os.path.dirname(local_path), exist_ok=True)
+                os.replace(old_path, local_path)
+            changed = True
+            old_dir = os.path.dirname(old_path)
+            if os.path.basename(old_dir) in VISUAL_FOLDERS and os.path.isdir(old_dir) and not os.listdir(old_dir):
+                os.rmdir(old_dir)
+        except OSError as e:
+            if not quiet:
+                print(f"Signum: could not move '{old_path}' to '{local_path}' — {e}", file=sys.stderr)
+    if changed:
+        local_index[doc_id] = [local_path] if isinstance(found, list) else local_path
+    return changed
 
 
 def _scan_local_specs(specs_path):
@@ -1464,6 +1471,13 @@ def _scan_local_specs(specs_path):
     in their frontmatter are skipped — they're either draft specs not yet
     registered with the service, or unrelated markdown.
     """
+    return {doc_id: paths[-1] for doc_id, paths in _scan_local_spec_paths(specs_path).items()}
+
+
+def _scan_local_spec_paths(specs_path):
+    """Like `_scan_local_specs`, but every local copy of each doc id:
+    { doc_id: [absolute_path, ...] } in walk order (spec 067: a renamed
+    Visual may have been pulled to its new path beside its old one)."""
     index = {}
     if not os.path.isdir(specs_path):
         return index
@@ -1483,7 +1497,7 @@ def _scan_local_specs(specs_path):
             meta, _ = parse_frontmatter(content)
             doc_id = meta.get("spec_doc_id")
             if doc_id:
-                index[doc_id] = fpath
+                index.setdefault(doc_id, []).append(fpath)
     return index
 
 
@@ -1622,7 +1636,7 @@ def pull_project(
     # Index remote doc ids so we can find local orphans at the end.
     remote_doc_ids = {doc["id"] for doc in documents}
     # Spec 067: where each document lives locally today, to follow renames.
-    moved_index = _scan_local_specs(specs_path)
+    moved_index = _scan_local_spec_paths(specs_path)
 
     for doc in documents:
         doc_id = doc["id"]

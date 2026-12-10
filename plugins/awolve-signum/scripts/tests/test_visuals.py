@@ -151,6 +151,18 @@ class VisualSyncTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self._path("001-thing", "mockups", "login.html")))
         self.assertTrue(os.path.isfile(self._path("001-thing", "visuals", "login.html")))
 
+    def test_a_pull_clears_the_old_copy_an_older_plugin_left_beside_the_new_one(self):
+        # The service renamed the mockup and an older plugin pulled visuals/login.html
+        # next to mockups/login.html (same doc id). The next pull keeps only the new one.
+        self._pull()
+        self.server["m1"] = ("001-thing", "visuals/login.html", HTML_BODY, 2)
+        os.makedirs(self._path("001-thing", "visuals"))
+        shutil.copy(self._path("001-thing", "mockups", "login.html"), self._path("001-thing", "visuals", "login.html"))
+        report = self._pull()
+        self.assertFalse(os.path.exists(self._path("001-thing", "mockups")))
+        self.assertTrue(os.path.isfile(self._path("001-thing", "visuals", "login.html")))
+        self.assertEqual(report.get("moved"), 1)
+
     def test_a_locked_visual_refuses_the_push_and_says_why(self):
         self.server["m1"] = ("001-thing", "visuals/login.html", HTML_BODY, 2)
         self._pull()
