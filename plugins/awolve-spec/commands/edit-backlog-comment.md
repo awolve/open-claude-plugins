@@ -29,6 +29,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" edit-backlog-comment my-pro
 
 ## Notes
 
+- **Add images:** `--attach <file>`, once per image (PNG, JPEG, GIF or WebP; ten on a comment in all), adds them to the comment. The body is still the full replacement text, so pass the current text to keep it. An image is removed with `/awolve-spec:delete-attachment <attachment-id>`.
 - Run `/awolve-spec:backlog-comments <project> #N` first to find the comment id.
 - **403 means it is not your comment.** Editing is author-only — there is no override, for internal users or anyone else. A comment is the author's own words.
 - Re-sending the identical body is not treated as an edit and will not mark the comment.

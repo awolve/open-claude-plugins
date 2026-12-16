@@ -1,5 +1,5 @@
 ---
-description: Add a comment to a backlog item
+description: Add a comment to a backlog item, with images when given
 ---
 
 # /awolve-spec:backlog-comment
@@ -20,5 +20,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-comment <project-id
 ```
 
 The command prints the new comment id on success.
+
+**Images:** add `--attach <file>` once per image (PNG, JPEG, GIF or WebP, at most ten) to put screenshots on the comment. They show as thumbnails under it in the portal. With an image the body may be empty (`""`). Another kind of file goes on the item itself with `/awolve-spec:attach`.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-comment <project-id> <item-id-or-#N> "<body>" --attach ./sketch.png
+```
 
 After commenting, mention that comments can be listed with `/awolve-spec:backlog-comments` and removed with `/awolve-spec:delete-backlog-comment`.

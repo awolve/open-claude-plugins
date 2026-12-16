@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.85.0 — 2026-12-16 — Björn Allvin
+
+- **Images on comments.** `bug-comment` and `backlog-comment` take `--attach <file>`, once per image (PNG, JPEG, GIF or WebP, at most ten), and the images show as thumbnails under the comment in the portal. With an image the text may be empty. `edit-bug-comment` and `edit-backlog-comment` take `--attach` too and add images to a comment you wrote.
+- **The comment lists show them.** `bug-comments` and `backlog-comments` print each comment's images as `image: <filename>  [attachment: <id>]` (and as `attachments` with `--json`); `download-attachment <id> <out-path>` saves one.
+- **`view-bug` and `view-backlog` show them too.** `view-bug` lists the images on the bug's comments and `--images` saves them beside the bug's own; `view-backlog` prints them under each comment. A screenshot a tester pasted into a comment is no longer missed from the terminal.
+- Needs a Signum service with comment images. Against an older one `--attach` stops with a message and the lists print as before.
+
 ## 0.84.1 — 2026-12-10 — Björn Allvin
 
 - **A pull clears the old copy an older plugin left behind.** When a plugin from before 0.84.0 pulled a renamed Visual, it wrote `visuals/<name>.html` and kept `mockups/<name>.html` beside it. 0.84.0 only noticed that when the old copy happened to be found last; now every copy is checked, and an old one without unsynced edits goes to the trash. One with unsynced edits stays, and the pull says so.

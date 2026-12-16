@@ -30,5 +30,6 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" bug-comments spec-service 1
 
 ## Notes
 
+- A comment's images are listed under it as `image: <filename>  [attachment: <id>]`. Save one with `/awolve-spec:download-attachment <id> <out-path>` and read the file to see it.
 - To add a new comment, use `/awolve-spec:bug-comment`.
 - To see the bug description and metadata alongside its comment count, use `/awolve-spec:view-bug` first.

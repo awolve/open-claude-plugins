@@ -146,9 +146,9 @@ Usage:
                                        — Soft-delete a backlog item (cascades to children)
     specs-cli.py backlog-comments <project-id> <item-id-or-#N> [--json]
                                        — List comments on a backlog item
-    specs-cli.py backlog-comment <project-id> <item-id-or-#N> <body>
-                                       — Add a comment to a backlog item
-    specs-cli.py edit-backlog-comment <project-id> <item-id-or-#N> <comment-id> <body>
+    specs-cli.py backlog-comment <project-id> <item-id-or-#N> <body> [--attach image ...]
+                                       — Add a comment to a backlog item, with images when given
+    specs-cli.py edit-backlog-comment <project-id> <item-id-or-#N> <comment-id> <body> [--attach image ...]
     specs-cli.py delete-backlog-comment <project-id> <item-id-or-#N> <comment-id>
                                        — Delete a backlog comment (author only)
     specs-cli.py restore-backlog <project-id> <item-uuid>
@@ -182,10 +182,10 @@ Usage:
                                        — Edit a bug's title, description, severity, assignee, tags, deployment info, or epic
     specs-cli.py bug-comments <project-id> <bug-number> [--json]
                                        — List comments on a bug
-    specs-cli.py bug-comment <project-id> <bug-number> <body>
-                                       — Add a comment to a bug
-    specs-cli.py edit-bug-comment <project-id> <bug-number> <comment-id> <body>
-                                       — Edit a bug comment (author only). Audited.
+    specs-cli.py bug-comment <project-id> <bug-number> <body> [--attach image ...]
+                                       — Add a comment to a bug, with images when given
+    specs-cli.py edit-bug-comment <project-id> <bug-number> <comment-id> <body> [--attach image ...]
+                                       — Edit a bug comment, adding images when given (author only). Audited.
     specs-cli.py delete-bug-comment <project-id> <bug-number> <comment-id>
                                        — Delete a bug comment (author only). Hard delete, audited.
     specs-cli.py delete-bug <project-id> <bug-number>
@@ -4256,7 +4256,7 @@ def _bug_image_dir(project_id, number, requested):
     )
 
 
-def _save_bug_images(project_id, number, bug_id, inline_images, out_dir):
+def _save_bug_images(project_id, number, bug_id, inline_images, out_dir, comment_images=None):
     """Write every image the bug carries to disk and print the paths.
 
     Two sources, and both used to be invisible from the terminal: screenshots
@@ -4300,6 +4300,24 @@ def _save_bug_images(project_id, number, bug_id, inline_images, out_dir):
             print(f"Signum: could not save attachment '{name}' — {e}", file=sys.stderr)
             continue
         written.append((path, f"attachment: {att.get('contentType', '?')}"))
+
+    # Images on the bug's comments: a tester's screenshot is often there and
+    # not on the report. The id leads the name, since two comments may each
+    # hold a `image.png`.
+    for att in comment_images or []:
+        name = att.get("filename") or "image"
+        path = os.path.join(target, f"comment-{str(att.get('id', ''))[:8]}-" + re.sub(r"[/\\]", "_", name))
+        try:
+            data, _server_name = _fetch_attachment(att["id"])
+            with open(path, "wb") as f:
+                f.write(data)
+        except SystemExit:
+            print(f"Signum: could not download comment image '{name}'", file=sys.stderr)
+            continue
+        except OSError as e:
+            print(f"Signum: could not save comment image '{name}' — {e}", file=sys.stderr)
+            continue
+        written.append((path, "comment image"))
 
     if not written:
         print("\nImages: none")
@@ -4572,6 +4590,9 @@ def view_bug(project_id, bug_number, as_json=False, save_images=False, images_di
     environment = detail.get("environment")
     comments = detail.get("comments")
     comment_count = len(comments) if isinstance(comments, list) else match.get("commentCount", 0)
+    comment_images = [
+        att for atts in (_comment_images_by_id(headers, service_url, bug_id) if comment_count else {}).values() for att in atts
+    ]
 
     print(f"#{number} [{sev_marker} {severity}] {title}")
     if detail.get("item_number") not in (None, number):
@@ -4613,9 +4634,14 @@ def view_bug(project_id, bug_number, as_json=False, save_images=False, images_di
             size_label = f"{size // 1024} KB" if isinstance(size, int) and size >= 1024 else f"{size} B" if isinstance(size, int) else "?"
             print(f"  {att.get('filename', '?')}  [{att.get('contentType', '?')}, {size_label}]  id: {att.get('id', '?')}")
 
-    total_images = len(inline_images) + len(attachments)
+    if comment_images:
+        print(f"\nImages on comments ({len(comment_images)}) — `bug-comments` shows which comment each is on:")
+        for att in comment_images:
+            print(f"  {att.get('filename', '?')}  id: {att.get('id', '?')}")
+
+    total_images = len(inline_images) + len(attachments) + len(comment_images)
     if save_images:
-        _save_bug_images(project_id, number, bug_id, inline_images, images_dir)
+        _save_bug_images(project_id, number, bug_id, inline_images, images_dir, comment_images)
     elif total_images:
         # Say how to actually look at them. Pointing at the portal is no use
         # to a terminal session, which is where this command is usually read.
@@ -4795,13 +4821,191 @@ def update_bug(project_id, bug_number, fields, tag_edit=None, epic_ref=None):
     print(f"Signum: updated bug #{number} ({changed})")
 
 
-def add_bug_comment(project_id, bug_number, body_text):
-    """Add a comment to a bug by its short number."""
-    _require_comment_body(body_text, "bug-comment")
+# ---------------------------------------------------------------------------
+# Images on item comments
+# ---------------------------------------------------------------------------
+#
+# A comment on a bug or a backlog item can carry images (`--attach <file>`,
+# repeatable). They go to the item endpoints as multipart/form-data with the
+# text, so the comment and its images are saved together. The same limits as
+# the service: raster images only, at most ten on a comment.
+
+COMMENT_IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")
+MAX_COMMENT_IMAGES = 10
+
+
+def _split_attach(args):
+    """Take the `--attach <file>` pairs out of a command's arguments.
+
+    Returns (remaining_args, files)."""
+    rest, files = [], []
+    i = 0
+    while i < len(args):
+        if args[i] == "--attach":
+            if i + 1 >= len(args):
+                print("Signum: --attach requires a file path", file=sys.stderr)
+                sys.exit(1)
+            files.append(args[i + 1])
+            i += 2
+        else:
+            rest.append(args[i])
+            i += 1
+    return rest, files
+
+
+def _comment_body_for(body_text, images, command):
+    """The comment text to send. It may be empty only when there is an image."""
+    if images and not (body_text or "").strip():
+        return ""
+    return _require_comment_body(body_text, command)
+
+
+def _comment_images_form(body_text, files):
+    """A multipart/form-data body with the comment text and its images.
+
+    Returns (content_type, body_bytes). Exits when a file is missing or is
+    not an image the service takes."""
+    import mimetypes
+    import uuid
+    if len(files) > MAX_COMMENT_IMAGES:
+        print(f"Signum: a comment takes at most {MAX_COMMENT_IMAGES} images", file=sys.stderr)
+        sys.exit(1)
+    boundary = f"----awolve-signum-{uuid.uuid4().hex}"
+    parts = [
+        f"--{boundary}".encode(),
+        b'Content-Disposition: form-data; name="body"',
+        b"",
+        (body_text or "").encode("utf-8"),
+    ]
+    for path in files:
+        if not os.path.isfile(path):
+            print(f"Signum: file not found: {path}", file=sys.stderr)
+            sys.exit(1)
+        filename = os.path.basename(path)
+        mime, _ = mimetypes.guess_type(filename)
+        if mime not in COMMENT_IMAGE_TYPES:
+            print(
+                f"Signum: '{filename}' is not a PNG, JPEG, GIF or WebP image. "
+                "A comment takes images only; use `attach` to put another file on the item.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        with open(path, "rb") as f:
+            data = f.read()
+        safe_name = filename.replace('"', "")
+        parts += [
+            f"--{boundary}".encode(),
+            f'Content-Disposition: form-data; name="images"; filename="{safe_name}"'.encode("utf-8"),
+            f"Content-Type: {mime}".encode(),
+            b"",
+            data,
+        ]
+    parts += [f"--{boundary}--".encode(), b""]
+    return f"multipart/form-data; boundary={boundary}", b"\r\n".join(parts)
+
+
+def _multipart_request(url, method, headers, content_type, body_bytes):
+    """Send a multipart body. Returns (status, text); never raises on an HTTP status."""
+    req_headers = with_client_header(headers)
+    req_headers["Content-Type"] = content_type
+    req_headers["Content-Length"] = str(len(body_bytes))
+    req = urllib.request.Request(url, data=body_bytes, headers=req_headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return resp.status, resp.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, e.read().decode("utf-8")
+        except Exception:
+            return e.code, ""
+    except urllib.error.URLError as e:
+        raise ConnectionError(str(e.reason))
+
+
+def _send_comment_with_images(headers, service_url, item_id, body_text, files, comment_id=None):
+    """Post a comment with images, or add images to one (`comment_id`).
+
+    Returns the comment as the service answers it. Exits on any failure."""
+    content_type, body_bytes = _comment_images_form(body_text, files)
+    url = f"{service_url}/api/portal/items/{urllib.parse.quote(item_id, safe='')}/comments"
+    if comment_id:
+        url += f"/{urllib.parse.quote(comment_id, safe='')}"
+    try:
+        status_code, resp = _multipart_request(url, "PATCH" if comment_id else "POST", headers, content_type, body_bytes)
+    except ConnectionError as e:
+        print(f"Signum: failed to send comment — {e}", file=sys.stderr)
+        sys.exit(1)
+    if status_code == 403 and comment_id:
+        print("Signum: you can only edit your own comments", file=sys.stderr)
+        sys.exit(1)
+    if status_code not in (200, 201):
+        try:
+            err = json.loads(resp).get("error", resp)
+        except (json.JSONDecodeError, AttributeError):
+            err = resp
+        print(f"Signum: failed to send comment (HTTP {status_code}): {str(err)[:200]}", file=sys.stderr)
+        sys.exit(1)
+    try:
+        comment = json.loads(resp)
+    except json.JSONDecodeError:
+        comment = {}
+    # A service from before comment images does not read the form: say so
+    # rather than report images that are not there.
+    if len(comment.get("attachments") or []) < len(files):
+        print(
+            "Signum: this Signum did not keep the images "
+            "(it may be older than comment images).",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    return comment
+
+
+def _comment_images_by_id(headers, service_url, item_id):
+    """The images on each comment of an item: {comment_id: [attachment, ...]}.
+
+    Never fatal, and empty against a service without comment images: the
+    comment lists must still print."""
+    out = {}
+    offset = 0
+    try:
+        while True:
+            status_code, body = api_request(
+                f"{service_url}/api/portal/items/{urllib.parse.quote(item_id, safe='')}/comments?limit=50&offset={offset}",
+                headers=headers,
+            )
+            if status_code != 200:
+                return out
+            page = json.loads(body)
+            comments = page.get("comments") or []
+            for c in comments:
+                if c.get("attachments"):
+                    out[c.get("id")] = c["attachments"]
+            offset += len(comments)
+            if not comments or offset >= (page.get("total") or 0):
+                return out
+    except Exception:
+        return out
+
+
+def _print_comment_images(images, indent="    "):
+    """The image lines under a listed comment."""
+    for att in images or []:
+        print(f"{indent}image: {att.get('filename', '?')}  [attachment: {att.get('id', '?')}]")
+
+
+def add_bug_comment(project_id, bug_number, body_text, images=None):
+    """Add a comment to a bug by its short number, with images when given."""
+    body_text = _comment_body_for(body_text, images, "bug-comment")
 
     _, headers, service_url, bug = _resolve_bug(project_id, bug_number)
     bug_id = bug["id"]
     number = bug["number"]
+
+    if images:
+        comment = _send_comment_with_images(headers, service_url, bug_id, body_text, images)
+        print(f"Signum: comment added to bug #{number} with {len(images)} image(s) — id {comment.get('id', '?')}")
+        return
 
     url = f"{service_url}/api/portal/bugs/{bug_id}/comments"
     try:
@@ -4855,6 +5059,10 @@ def list_bug_comments(project_id, bug_number, as_json=False):
     # have quietly started showing every thread backwards. Sorting is right
     # against either server.
     comments = sorted(comments, key=lambda c: c.get("createdAt") or "")
+    images = _comment_images_by_id(headers, service_url, bug_id) if comments else {}
+    for c in comments:
+        if images.get(c.get("id")):
+            c["attachments"] = images[c.get("id")]
 
     if as_json:
         print(json.dumps(comments, indent=2))
@@ -4876,16 +5084,22 @@ def list_bug_comments(project_id, bug_number, as_json=False):
         print(f"  {author} ({tag}) — {date}  [{comment_id}]")
         for line in body_text.splitlines() or [""]:
             print(f"    {line}")
+        _print_comment_images(c.get("attachments"))
         print()
 
 
-def edit_bug_comment(project_id, bug_number, comment_id, body_text):
-    """Edit a bug comment by its UUID. Author only on the server."""
-    _require_comment_body(body_text, "edit-bug-comment")
+def edit_bug_comment(project_id, bug_number, comment_id, body_text, images=None):
+    """Edit a bug comment by its UUID, adding images when given. Author only on the server."""
+    body_text = _comment_body_for(body_text, images, "edit-bug-comment")
 
     _, headers, service_url, bug = _resolve_bug(project_id, bug_number)
     bug_id = bug["id"]
     number = bug["number"]
+
+    if images:
+        _send_comment_with_images(headers, service_url, bug_id, body_text, images, comment_id=comment_id)
+        print(f"Signum: comment {comment_id} on bug #{number} edited, {len(images)} image(s) added")
+        return
 
     url = f"{service_url}/api/portal/bugs/{bug_id}/comments/{comment_id}"
     try:
@@ -5703,12 +5917,14 @@ def view_backlog(project_id, ref, as_json=False):
     if comments:
         print()
         print(f"Comments ({len(comments)}):")
+        comment_images = _comment_images_by_id(headers, service_url, item["id"]) if item.get("id") else {}
         for c in comments:
             author = c.get("author") or c.get("authorType", "anonymous")
             print(f"  · {author} — {c.get('createdAt', '?')}  [id: {c.get('id', '')}]")
             body = (c.get("body") or "").strip()
             for line in body.splitlines() or [""]:
                 print(f"      {line}")
+            _print_comment_images(comment_images.get(c.get("id")), indent="      ")
 
 
 def _require_comment_body(body_text, command):
@@ -5735,9 +5951,9 @@ def _require_comment_body(body_text, command):
     return body_text
 
 
-def add_backlog_comment(project_id, ref, body_text):
-    """Add a comment to a backlog item."""
-    _require_comment_body(body_text, "backlog-comment")
+def add_backlog_comment(project_id, ref, body_text, images=None):
+    """Add a comment to a backlog item, with images when given."""
+    body_text = _comment_body_for(body_text, images, "backlog-comment")
     cfg = config.read_api_config()
     if not cfg:
         print("Signum: no config found", file=sys.stderr)
@@ -5752,6 +5968,11 @@ def add_backlog_comment(project_id, ref, body_text):
     if not item_id:
         print(f"Signum: backlog item '{ref}' not found in '{project_id}'", file=sys.stderr)
         sys.exit(1)
+
+    if images:
+        comment = _send_comment_with_images(headers, service_url, item_id, body_text, images)
+        print(f"Signum: comment added to #{item.get('number')} with {len(images)} image(s) — id {comment.get('id', '?')}")
+        return
 
     url = f"{service_url}/api/portal/backlog/{item_id}/comments"
     # Pass a dict, not pre-encoded bytes: api_request only attaches the JSON
@@ -5864,6 +6085,10 @@ def list_backlog_comments(project_id, ref, as_json=False):
         sys.exit(1)
 
     comments = item.get("comments") or []
+    images = _comment_images_by_id(headers, service_url, item["id"]) if comments and item.get("id") else {}
+    for c in comments:
+        if images.get(c.get("id")):
+            c["attachments"] = images[c.get("id")]
     if as_json:
         print(json.dumps(comments, indent=2, ensure_ascii=False))
         return
@@ -5879,12 +6104,13 @@ def list_backlog_comments(project_id, ref, as_json=False):
         body = (c.get("body") or "").strip()
         for line in body.splitlines() or [""]:
             print(f"    {line}")
+        _print_comment_images(c.get("attachments"))
         print()
 
 
-def edit_backlog_comment(project_id, ref, comment_id, body_text):
-    """Edit a comment on a backlog item. Author only on the server."""
-    _require_comment_body(body_text, "edit-backlog-comment")
+def edit_backlog_comment(project_id, ref, comment_id, body_text, images=None):
+    """Edit a comment on a backlog item, adding images when given. Author only on the server."""
+    body_text = _comment_body_for(body_text, images, "edit-backlog-comment")
 
     cfg = config.read_api_config()
     if not cfg:
@@ -5900,6 +6126,11 @@ def edit_backlog_comment(project_id, ref, comment_id, body_text):
     if not item_id:
         print(f"Signum: backlog item '{ref}' not found in '{project_id}'", file=sys.stderr)
         sys.exit(1)
+
+    if images:
+        _send_comment_with_images(headers, service_url, item_id, body_text, images, comment_id=comment_id)
+        print(f"Signum: comment {comment_id} on backlog #{item.get('number')} edited, {len(images)} image(s) added")
+        return
 
     url = f"{service_url}/api/portal/backlog/{item_id}/comments/{comment_id}"
     try:
@@ -11495,15 +11726,17 @@ def main():
             sys.exit(1)
         list_bug_comments(positional[0], positional[1], as_json=as_json)
     elif cmd == "bug-comment":
-        if len(args) < 4:
-            print("Usage: specs-cli.py bug-comment <project-id> <bug-number> <body>", file=sys.stderr)
+        pos, files = _split_attach(args[1:])
+        if len(pos) < (2 if files else 3):
+            print("Usage: specs-cli.py bug-comment <project-id> <bug-number> <body> [--attach image ...]", file=sys.stderr)
             sys.exit(1)
-        add_bug_comment(args[1], args[2], args[3])
+        add_bug_comment(pos[0], pos[1], pos[2] if len(pos) > 2 else "", images=files or None)
     elif cmd == "edit-bug-comment":
-        if len(args) < 5:
-            print("Usage: specs-cli.py edit-bug-comment <project-id> <bug-number> <comment-id> <body>", file=sys.stderr)
+        pos, files = _split_attach(args[1:])
+        if len(pos) < 4:
+            print("Usage: specs-cli.py edit-bug-comment <project-id> <bug-number> <comment-id> <body> [--attach image ...]", file=sys.stderr)
             sys.exit(1)
-        edit_bug_comment(args[1], args[2], args[3], args[4])
+        edit_bug_comment(pos[0], pos[1], pos[2], pos[3], images=files or None)
     elif cmd == "delete-bug-comment":
         if len(args) < 4:
             print("Usage: specs-cli.py delete-bug-comment <project-id> <bug-number> <comment-id>", file=sys.stderr)
@@ -12037,10 +12270,11 @@ def main():
             sys.exit(1)
         depend_backlog(args[1], args[2], args[3], remove=True)
     elif cmd == "backlog-comment":
-        if len(args) < 4:
-            print("Usage: specs-cli.py backlog-comment <project-id> <item-id-or-#N> <body>", file=sys.stderr)
+        pos, files = _split_attach(args[1:])
+        if len(pos) < (2 if files else 3):
+            print("Usage: specs-cli.py backlog-comment <project-id> <item-id-or-#N> <body> [--attach image ...]", file=sys.stderr)
             sys.exit(1)
-        add_backlog_comment(args[1], args[2], args[3])
+        add_backlog_comment(pos[0], pos[1], pos[2] if len(pos) > 2 else "", images=files or None)
     elif cmd == "backlog-comments":
         as_json = "--json" in args
         positional = [a for a in args[1:] if a != "--json"]
@@ -12049,10 +12283,11 @@ def main():
             sys.exit(1)
         list_backlog_comments(positional[0], positional[1], as_json=as_json)
     elif cmd == "edit-backlog-comment":
-        if len(args) < 5:
-            print("Usage: specs-cli.py edit-backlog-comment <project-id> <item-id-or-#N> <comment-id> <body>", file=sys.stderr)
+        pos, files = _split_attach(args[1:])
+        if len(pos) < 4:
+            print("Usage: specs-cli.py edit-backlog-comment <project-id> <item-id-or-#N> <comment-id> <body> [--attach image ...]", file=sys.stderr)
             sys.exit(1)
-        edit_backlog_comment(args[1], args[2], args[3], args[4])
+        edit_backlog_comment(pos[0], pos[1], pos[2], pos[3], images=files or None)
     elif cmd == "delete-backlog-comment":
         if len(args) < 4:
             print("Usage: specs-cli.py delete-backlog-comment <project-id> <item-id-or-#N> <comment-id>", file=sys.stderr)

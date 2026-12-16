@@ -30,6 +30,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" edit-bug-comment spec-servi
 
 ## Notes
 
+- **Add images:** `--attach <file>`, once per image (PNG, JPEG, GIF or WebP; ten on a comment in all), adds them to the comment. The body is still the full replacement text, so pass the current text to keep it. An image is removed with `/awolve-spec:delete-attachment <attachment-id>`.
 - Use `/awolve-spec:bug-comments <project> <bug-number>` first to find the comment ID.
 - **403 means it is not your comment.** There is no override, for internal users or anyone else.
 - Re-sending the identical body is not treated as an edit and will not mark the comment.

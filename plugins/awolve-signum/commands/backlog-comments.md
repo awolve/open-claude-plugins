@@ -21,3 +21,5 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" backlog-comments <project-i
 Pass `--json` for raw output.
 
 Each comment shows: author, ISO timestamp, comment id, and body. Use the comment id with `/awolve-signum:delete-backlog-comment` to remove one.
+
+A comment's images are listed under it as `image: <filename>  [attachment: <id>]`. Save one with `/awolve-signum:download-attachment <id> <out-path>` and read the file to see it.

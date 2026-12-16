@@ -34,3 +34,5 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" view-bug <project-id> <bug-
 The files land in a temp directory and their absolute paths are printed; read them as images. Pass a directory after `--images` to choose where they go. Non-image attachments are saved too.
 
 Show the result — including the `assignee` line, which reads `(unassigned)` when nobody owns it yet. If the bug description contains a proposed fix, offer to apply it. Do not apply without confirmation.
+
+Images on the bug's comments are listed too, and `--images` saves them with the rest (named `comment-<id>-<filename>`). `/awolve-signum:bug-comments` shows which comment each one is on.
