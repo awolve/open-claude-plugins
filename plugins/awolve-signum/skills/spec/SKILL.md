@@ -68,6 +68,15 @@ A suggestion is a proposed next version of a document. It changes nothing until 
 - **To merge a suggestion with Claude** (the reviewer asked for it, or the portal handed over a prompt): `suggestion show <id>` for its text and the version it was made on, `suggestion diff <id>` for what it changed. Edit the synced file so both the newer changes and the suggestion's survive, let the hook push it, then `suggestion link <id> <new version>` so the suggestion shows as accepted.
 - Accepting, rejecting and linking are the reviewer's calls. Confirm with the person before running them: the author is told.
 
+### Drafts
+
+A draft is text beside a document that only its author sees in Signum, shown there as "Draft (personal)". Use it when the person wants to watch a rewrite in Signum while working on it with you, but not yet send it to anyone. Use a suggestion when it is ready for the reviewer, and edit the synced file when the change should be a version now.
+
+- **Make one** by copying the document outside the synced specs folder and running `draft create <spec-file> <copy> --note "why"`. The command writes `signum_draft` and `signum_base` into the copy's header, so read the copy again before your first edit. From then on every Write or Edit of the copy updates the draft; a change made by a Bash command is pushed when the turn ends.
+- **Never copy a draft copy over the synced file**, and never edit the synced file for this. The synced folder is shared; the draft is not.
+- **The document moved on** (the draft says "made on vN, latest is vM"): merge the latest version into the copy, then `draft update <id> <copy> --base <M>`. It stays a draft. A portal "Update with Claude" prompt asks for exactly this; `draft show <id>` says where the copy is on this machine.
+- **Finishing it** is the person's call. Confirm before running `draft send <id>` (it becomes a suggestion the reviewer sees), `draft publish <id>` (the next version, for those who may write versions; `--merge` or `--force` when the document moved on) or `draft discard <id>`. Each one unlinks the copy, so later saves change nothing.
+
 ### Prototypes
 
 A prototype is a small working app with fake data that people click through and comment on before a feature is built. Use it instead of a Visual when the review is about flow and state across several screens, not about one static page.
@@ -169,6 +178,10 @@ Full subcommand surface:
 | `suggestion update <id> <copy>` / `suggestion withdraw <id>` | The author's: replace the text, or take it back |
 | `suggestion accept <id> [--merge\|--force]` / `suggestion reject <id> [reason]` | The reviewer's. A suggestion made on an older version is refused unless `--merge` (keep the newer changes too; refused when both changed the same paragraph) or `--force` (replace them). Confirm first: the author is told. |
 | `suggestion link <id> <version>` | After merging with Claude: record that this version contains the suggestion, so it shows as accepted |
+| `draft create <spec-file> <copy> [--note "..."]` | A personal draft only you see in Signum, linked to the copy: every save of the copy updates it. The copy must be outside the synced folder. |
+| `draft list [<spec-file>]` / `draft show <id> [--out <file>]` / `draft diff <id> [--against base\|latest]` | Your open drafts / one draft's text, base, link and copy on this machine / what it changes |
+| `draft update <id> <copy> [--base <version>]` | Push the copy by hand, link a moved or new copy, or move the base after merging the latest version in |
+| `draft send <id> [--note "..."]` / `draft publish <id> [--merge\|--force]` / `draft discard <id>` | Finish it: as a suggestion, as the next version, or not at all. Each unlinks the copy. Confirm first. |
 | `reviews <file-path>` / `review <file-path> <verdict> [body]` | Read / submit reviews |
 | `versions <file-path>` / `save <file-path> <summary>` | Version history / snapshot |
 | `backlog [project-id] [--epics\|--flat] [--status STATUS] [--priority PRIORITY] [--assignee EMAIL\|--unassigned] [--tag TAG ...] [--untagged]` | List backlog items. Default = tree view: `E<n>` epic headers, their features with the items delivering them, the epic's direct items, sub-items indented under their item, then `no epic`. `--epics` lists the epics; `--flat` ignores hierarchy. `--assignee` and `--tag` force flat view, otherwise a matching sub-item would vanish whenever its parent didn't match too. `--tag` is repeatable and OR-ed. On a service from before real epics, groups by items marked as epics instead. |

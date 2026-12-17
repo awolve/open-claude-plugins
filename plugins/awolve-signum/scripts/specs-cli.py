@@ -22,6 +22,10 @@ Usage:
                                        — Suggest a new version without changing the document (copy must be
                                          outside the synced folder); also: list, show, diff, update, withdraw,
                                          accept [--merge|--force], reject, link — `suggestion --help`
+    specs-cli.py draft create <spec-file> <private-copy> [--note "..."]
+                                       — A personal draft only you see in Signum; every save of the copy
+                                         updates it. Also: list, show, diff, update, send, publish, discard
+                                         — `draft --help`
     specs-cli.py prototype push <project>/<name> <folder> [--title "..."] [--description "..."] [--source <folder>] [--force]
                                        — Push a prototype folder as its next version; also: list <project>,
                                          pull <project>/<name> [<folder>] [--version <n>] [--built] [--force],
@@ -276,6 +280,7 @@ sys.path.insert(0, SCRIPTS_DIR)
 import auth
 import config
 import conflict_store
+import draft_store
 
 
 # ---------------------------------------------------------------------------
@@ -1005,6 +1010,406 @@ def suggestion_main(args):
         suggestion_act(rest[0], "link", version)
     else:
         print(SUGGESTION_USAGE, file=sys.stderr)
+        sys.exit(1)
+
+
+# ---------------------------------------------------------------------------
+# Drafts (Signum spec 069)
+#
+# A draft is text beside a document that only its author sees in Signum. The
+# author works on a private copy outside the synced folder; `draft create`
+# links the copy by writing `signum_draft: <id>` into its header, and from
+# then on every Write or Edit of the copy updates the draft (the PostToolUse
+# hook), as does a change made by Bash (the Stop hook, through draft_store).
+# Sending, publishing or discarding the draft removes the link.
+# ---------------------------------------------------------------------------
+
+DRAFT_USAGE = """Usage:
+  specs-cli.py draft create <spec-file> <private-copy> [--note "..."]
+  specs-cli.py draft list [<spec-file>] [--json]
+  specs-cli.py draft show <id> [--out <file>] [--json]
+  specs-cli.py draft diff <id> [--against base|latest]
+  specs-cli.py draft update <id> <private-copy> [--base <version>]
+  specs-cli.py draft send <id> [--note "..."]
+  specs-cli.py draft publish <id> [--merge|--force]
+  specs-cli.py draft discard <id>"""
+
+DRAFT_HEADER_KEYS = ("signum_draft", "signum_base")
+
+
+def set_draft_header(path, draft_id=None, base=None):
+    """Write the draft lines into a copy's header, or remove them (draft_id None). The rest of the file stays."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except (IOError, OSError):
+        return False
+    meta, body = parse_frontmatter(text)
+    for key in DRAFT_HEADER_KEYS:
+        meta.pop(key, None)
+    if draft_id:
+        meta["signum_draft"] = draft_id
+        if base is not None:
+            meta["signum_base"] = base
+    new = render_frontmatter(meta, body, path) if meta else body.lstrip("\r\n")
+    if new != text:
+        atomic_write(path, new)
+    return True
+
+
+def _draft_of_copy(path):
+    """(draft id, base, text) from a copy, or None when it is not linked to a draft."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except (IOError, OSError, UnicodeDecodeError):
+        return None
+    meta, body = parse_frontmatter(text)
+    draft_id = meta.get("signum_draft")
+    if not draft_id:
+        return None
+    base = meta.get("signum_base")
+    return str(draft_id), base if isinstance(base, int) else None, strip_frontmatter(body).strip()
+
+
+def _copy_where(draft_id):
+    """The linked copy on this machine, if it is still there and still linked."""
+    entry = draft_store.get(draft_id) or {}
+    path = entry.get("path")
+    if path and os.path.isfile(path):
+        linked = _draft_of_copy(path)
+        if linked and linked[0] == draft_id:
+            return path
+    return None
+
+
+def _unlink_copy(draft_id, say=True):
+    """Remove the link from the copy (if it is here) and forget it."""
+    path = _copy_where(draft_id)
+    if path:
+        set_draft_header(path, None)
+        if say:
+            print(f"  {path} no longer updates the draft.")
+    draft_store.remove(draft_id)
+
+
+def _draft_label(d):
+    return f"Draft {d.get('number')}" + (f" “{d['note']}”" if d.get("note") else "")
+
+
+def draft_create(spec_file, copy_path, note=None):
+    """Make a draft of `spec_file` from the private copy, and link the copy to it."""
+    headers, service_url, cfg = _suggestion_service()
+    content = _read_copy(cfg, copy_path)
+    if not content:
+        print(f"Signum: {copy_path} is empty", file=sys.stderr)
+        sys.exit(1)
+    _, headers, service_url, doc_id, *_ = resolve_doc_id(spec_file)
+    try:
+        with open(os.path.abspath(spec_file), "r", encoding="utf-8") as f:
+            meta, _ = parse_frontmatter(f.read())
+    except (IOError, OSError) as e:
+        print(f"Signum: cannot read {spec_file} — {e}", file=sys.stderr)
+        sys.exit(1)
+    base = meta.get("spec_version")
+    if not isinstance(base, int):
+        print(f"Signum: {spec_file} has no spec_version — pull it first", file=sys.stderr)
+        sys.exit(1)
+    data = {"content": content, "baseVersion": base}
+    if note:
+        data["note"] = note
+    status, payload, body = _suggestion_call(f"{service_url}/api/documents/{doc_id}/drafts", headers, "draft", method="POST", data=data)
+    if status != 201:
+        _suggestion_fail("draft", status, payload, body)
+    d = payload.get("draft") or {}
+    draft_id = d.get("id")
+    set_draft_header(copy_path, draft_id, d.get("baseVersion"))
+    draft_store.put(draft_id, copy_path, service_url, draft_store.content_hash(content, d.get("baseVersion")))
+    print(f"Signum: made Draft {d.get('number')} on v{d.get('baseVersion')}. Only you can see it.")
+    print(f"  Every save of {copy_path} now updates it. Its header changed: read the file again before editing it.")
+    print(f"  id:  {draft_id}")
+    if payload.get("url"):
+        print(f"  url: {payload['url']}")
+
+
+def draft_list(spec_file=None, as_json=False):
+    """Your open drafts on one document, or all of them."""
+    headers, service_url, _ = _suggestion_service()
+    if spec_file:
+        _, headers, service_url, doc_id, *_ = resolve_doc_id(spec_file)
+        status, payload, body = _suggestion_call(f"{service_url}/api/documents/{doc_id}/drafts", headers, "list")
+        rows = payload if isinstance(payload, list) else []
+    else:
+        status, payload, body = _suggestion_call(f"{service_url}/api/portal/drafts", headers, "list")
+        rows = payload.get("items", []) if isinstance(payload, dict) else []
+    if status != 200:
+        _suggestion_fail("list", status, payload, body)
+    if as_json:
+        print(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        print("Signum: you have no open drafts" + (" on this document" if spec_file else ""))
+        return
+    for d in rows:
+        where = "" if spec_file else f"{d.get('project')}/{(d.get('featureId') or '').split('/')[-1] or 'visuals'}/{d.get('filename')}  "
+        latest = d.get("latestVersion")
+        stale = f", latest is v{latest}" if isinstance(latest, int) and latest > d.get("baseVersion", 0) else ""
+        print(f"{_draft_label(d)}  {where}on v{d.get('baseVersion')}{stale}  updated {(d.get('updatedAt') or '')[:16].replace('T', ' ')}  [{d.get('id')}]")
+        copy = _copy_where(d.get("id"))
+        if copy:
+            print(f"      copy: {copy}")
+
+
+def draft_show(draft_id, out=None, as_json=False):
+    """One draft: its state, base, link, the copy on this machine, and its text."""
+    headers, service_url, cfg = _suggestion_service()
+    status, d, body = _suggestion_call(f"{service_url}/api/drafts/{draft_id}", headers, "show")
+    if status != 200:
+        _suggestion_fail("show", status, d, body)
+    if as_json:
+        print(json.dumps({**d, "copy": _copy_where(draft_id)}, indent=2))
+        return
+    latest = d.get("latestVersion")
+    stale = isinstance(latest, int) and latest > d.get("baseVersion", 0)
+    print(f"{_draft_label(d)} on {d.get('filename')} · {d.get('state')} · made on v{d.get('baseVersion')}"
+          + (f" · the document is now v{latest}" if stale else " · still the latest"))
+    print(f"id: {d.get('id')}")
+    if d.get("url"):
+        print(f"url: {d['url']}")
+    copy = _copy_where(draft_id)
+    print(f"copy: {copy}" if copy else "copy: none linked on this machine (write one with --out, then `draft update <id> <file>`)")
+    if out:
+        if inside_synced_specs(cfg, out):
+            print(f"Signum: {out} is inside the synced specs folder. Write the copy somewhere outside it.", file=sys.stderr)
+            sys.exit(1)
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(d.get("content", ""))
+        print(f"Signum: draft text written to {out}")
+        return
+    print("--- draft text ---")
+    print(d.get("content", ""))
+
+
+def draft_diff(draft_id, against="base"):
+    headers, service_url, _ = _suggestion_service()
+    status, payload, body = _suggestion_call(f"{service_url}/api/drafts/{draft_id}/diff?against={against}", headers, "diff")
+    if status != 200:
+        _suggestion_fail("diff", status, payload, body)
+    print(payload.get("diff", ""))
+
+
+def draft_update(draft_id, copy_path, base=None):
+    """Push a copy by hand, and link it (a moved or new copy). `base` moves the draft's base version."""
+    headers, service_url, cfg = _suggestion_service()
+    content = _read_copy(cfg, copy_path)
+    if not content:
+        print(f"Signum: {copy_path} is empty", file=sys.stderr)
+        sys.exit(1)
+    data = {"content": content}
+    if base is not None:
+        data["baseVersion"] = base
+    status, payload, body = _suggestion_call(f"{service_url}/api/drafts/{draft_id}", headers, "update", method="PUT", data=data)
+    if status == 409:
+        print(f"Signum: this draft is {payload.get('state', 'finished')}; it takes no more changes. Nothing was linked.", file=sys.stderr)
+        sys.exit(1)
+    if status != 200:
+        _suggestion_fail("update", status, payload, body)
+    d = payload.get("draft") or {}
+    old = draft_store.get(draft_id) or {}
+    if old.get("path") and os.path.abspath(old["path"]) != os.path.abspath(copy_path) and os.path.isfile(old["path"]):
+        linked = _draft_of_copy(old["path"])
+        if linked and linked[0] == draft_id:
+            set_draft_header(old["path"], None)
+    set_draft_header(copy_path, draft_id, d.get("baseVersion"))
+    draft_store.put(draft_id, copy_path, service_url, draft_store.content_hash(content, d.get("baseVersion")))
+    what = "updated" if payload.get("changed") else "already up to date"
+    print(f"Signum: Draft {d.get('number')} {what} (on v{d.get('baseVersion')}); {copy_path} updates it from now on.")
+
+
+def draft_finish(draft_id, action, value=None):
+    """send / publish / discard. Each ends the draft and unlinks its copy."""
+    headers, service_url, _ = _suggestion_service()
+    base = f"{service_url}/api/drafts/{draft_id}"
+    if action == "send":
+        status, payload, body = _suggestion_call(f"{base}/send", headers, "send", "POST", {"note": value} if value is not None else {})
+    elif action == "publish":
+        status, payload, body = _suggestion_call(f"{base}/publish", headers, "publish", "POST", {"force": value == "force", "merge": value == "merge"})
+    elif action == "discard":
+        status, payload, body = _suggestion_call(f"{base}/discard", headers, "discard", "POST", {})
+    else:
+        print(DRAFT_USAGE, file=sys.stderr)
+        sys.exit(1)
+    if status == 200 and isinstance(payload, dict) and payload.get("kind") == "unchanged":
+        print(f"Signum: {payload.get('message') or 'nothing changed; it stays a draft.'}")
+        return
+    if status not in (200, 201):
+        _suggestion_fail(action, status, payload, body)
+    if action == "send":
+        s = payload.get("suggestion") or {}
+        print(f"Signum: sent as suggestion S{s.get('number')} on v{s.get('baseVersion')}. The feature's reviewer decides.")
+        if s.get("url"):
+            print(f"  url: {s['url']}")
+    elif action == "publish":
+        print(f"Signum: published as v{payload.get('version')}" + (" (merged with the newer version)" if payload.get("merged") else "") + ". Pull to get it.")
+    else:
+        print("Signum: draft discarded.")
+    _unlink_copy(draft_id)
+
+
+def push_draft_copy(path):
+    """The hooks' push: send a linked copy's text to its draft when it changed. Never raises or exits."""
+    try:
+        linked = _draft_of_copy(path)
+        if not linked:
+            return
+        draft_id, base, content = linked
+        if not content:
+            return
+        abs_path = os.path.abspath(path)
+        entry = draft_store.get(draft_id) or {}
+        service_url = entry.get("service_url") or config.read_api_config()["service_url"]
+        pushed = draft_store.content_hash(content, base)
+        if entry.get("hash") == pushed and entry.get("path") == abs_path:
+            return
+        headers = auth.get_headers()
+        if not headers:
+            print("Signum: draft not updated — not authenticated. Run /awolve-signum:login.", file=sys.stderr)
+            return
+        data = {"content": content}
+        if base is not None:
+            data["baseVersion"] = base
+        name = os.path.basename(path)
+        try:
+            status, body = api_request(f"{service_url}/api/drafts/{draft_id}", method="PUT", headers=headers, data=data)
+        except ConnectionError as e:
+            print(f"Signum: draft not updated from {name} — {e}. It is tried again when the turn ends.", file=sys.stderr)
+            return
+        payload = _json_or_none(body)
+        payload = payload if isinstance(payload, dict) else {}
+        if status == 200:
+            draft_store.put(draft_id, abs_path, service_url, pushed)
+            if payload.get("changed"):
+                print(f"Signum: updated your draft from {name} (only you can see it)")
+        elif status == 409:
+            set_draft_header(abs_path, None)
+            draft_store.remove(draft_id)
+            print(f"Signum: the draft behind {name} is {payload.get('state', 'finished')}; this copy no longer updates it.")
+        elif status == 404:
+            # Drafts are never deleted: a 404 is another login, another service,
+            # or lost project access, which may come back. Keep the link.
+            draft_store.put(draft_id, abs_path, service_url, pushed)
+            print(f"Signum: no draft {draft_id} for this login at {service_url}; {name} keeps its link. Check /awolve-signum:status.", file=sys.stderr)
+        elif status == 401:
+            print("Signum: draft not updated — authentication expired. Run /awolve-signum:login.", file=sys.stderr)
+        else:
+            print(f"Signum: draft not updated from {name} (HTTP {status}): {payload.get('error') or (body or '')[:200]}", file=sys.stderr)
+    except Exception as e:  # a hook never stops Claude
+        print(f"Signum: draft not updated — {e}", file=sys.stderr)
+
+
+def maybe_push_draft(file_path):
+    """PostToolUse: True when the file is a linked draft copy (pushed), False to go on as before."""
+    if not file_path or not file_path.lower().endswith((".md", ".html")):
+        return False
+    abs_path = os.path.abspath(file_path)
+    if not os.path.isfile(abs_path):
+        return False
+    try:
+        with open(abs_path, "r", encoding="utf-8") as f:
+            meta, _ = parse_frontmatter(f.read(2048))
+    except (IOError, OSError, UnicodeDecodeError):
+        return False
+    if not meta.get("signum_draft"):
+        return False
+    cfg = config.read_config()
+    if cfg and config.find_project_for_file(cfg, abs_path):
+        return False  # a synced spec file is never a draft copy; the spec push drops these lines
+    push_draft_copy(abs_path)
+    return True
+
+
+def sweep_draft_copies():
+    """Stop hook: push linked copies changed by anything but Write or Edit. Never raises."""
+    try:
+        entries = draft_store.load()
+        if not entries:
+            return
+        current = config.read_api_config()["service_url"]
+        for draft_id, entry in entries.items():
+            if entry.get("service_url") and entry["service_url"] != current:
+                continue
+            if _copy_where(draft_id):
+                push_draft_copy(entry["path"])
+    except Exception as e:
+        print(f"Signum: draft sweep failed — {e}", file=sys.stderr)
+
+
+def draft_main(args):
+    """`specs-cli.py draft <sub> ...` — args start after 'draft'."""
+    if not args or args[0] in ("-h", "--help"):
+        print(DRAFT_USAGE)
+        return
+    sub, rest = args[0], args[1:]
+
+    def opt(name):
+        if name in rest:
+            i = rest.index(name)
+            if i + 1 < len(rest):
+                val = rest[i + 1]
+                del rest[i:i + 2]
+                return val
+        return None
+
+    def flag(name):
+        if name in rest:
+            rest.remove(name)
+            return True
+        return False
+
+    def need(n):
+        if len(rest) < n:
+            print(DRAFT_USAGE, file=sys.stderr)
+            sys.exit(1)
+
+    if sub == "create":
+        note = opt("--note")
+        need(2)
+        draft_create(rest[0], rest[1], note)
+    elif sub == "list":
+        as_json = flag("--json")
+        draft_list(rest[0] if rest else None, as_json=as_json)
+    elif sub == "show":
+        out = opt("--out")
+        as_json = flag("--json")
+        need(1)
+        draft_show(rest[0], out=out, as_json=as_json)
+    elif sub == "diff":
+        against = opt("--against") or "base"
+        need(1)
+        draft_diff(rest[0], "latest" if against == "latest" else "base")
+    elif sub == "update":
+        base = opt("--base")
+        need(2)
+        if base is not None:
+            try:
+                base = int(base.lstrip("vV"))
+            except ValueError:
+                print(f"Signum: '{base}' is not a version number", file=sys.stderr)
+                sys.exit(1)
+        draft_update(rest[0], rest[1], base)
+    elif sub == "send":
+        note = opt("--note")
+        need(1)
+        draft_finish(rest[0], "send", note)
+    elif sub == "publish":
+        merge, force = flag("--merge"), flag("--force")
+        need(1)
+        draft_finish(rest[0], "publish", "merge" if merge else "force" if force else None)
+    elif sub == "discard":
+        need(1)
+        draft_finish(rest[0], "discard")
+    else:
+        print(DRAFT_USAGE, file=sys.stderr)
         sys.exit(1)
 
 
@@ -2473,6 +2878,10 @@ def push(file_path, base_version_override=None):
 
     new_version = resp_data.get("version", base_version + 1)
     meta["spec_version"] = new_version
+    # Spec 069: a synced file never carries a draft link, even when a private
+    # copy was moved over it; the folder is shared and the id is personal.
+    for key in DRAFT_HEADER_KEYS:
+        meta.pop(key, None)
     # Drop the legacy wall-clock field (see pull): it made every machine's
     # copy differ and OneDrive fork the file.
     meta.pop("last_synced", None)
@@ -2923,6 +3332,11 @@ def handle_post_tool_use():
     if not file_path:
         return
 
+    # Spec 069: a private copy linked to a draft, anywhere outside the synced
+    # folders, even in a folder with no specs config.
+    if maybe_push_draft(file_path):
+        return
+
     cfg = config.read_config()
     if not cfg:
         return
@@ -3124,6 +3538,7 @@ def handle_stop():
         sys.stdin.read()
     except Exception:
         pass
+    sweep_draft_copies()
     cfg = config.read_config()
     if cfg:
         sweep_changed_specs(cfg)
@@ -12529,6 +12944,8 @@ def main():
         feature_snapshot(args[1], args[2], as_json="--json" in args)
     elif cmd == "suggestion":
         suggestion_main(args[1:])
+    elif cmd == "draft":
+        draft_main(args[1:])
     elif cmd == "prototype":
         prototype_main(args[1:])
     elif cmd == "visual":
