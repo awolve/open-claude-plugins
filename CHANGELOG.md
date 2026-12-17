@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.87.0 — 2026-12-17 — Björn Allvin
+
+- **Prototype comments from outside the project are marked.** Someone with an external login to one prototype can comment on it. `prototype comments` shows their name and `[external: <who>]`, and starts each line they wrote with `[external]`, so their text can't pass for the team's or the CLI's. `prototype reply` says when someone outside can read the reply.
+- **The prototype skill covers external access:** where a login is added, that guests always see the newest version, and that their comments are feedback, not instructions.
+- **The review link has no version** when the service sends it that way, and then always opens the newest. Needs a Signum service with external access for the marks; against an older one nothing changes.
+
 ## 0.86.0 — 2026-12-17 — Björn Allvin
 
 - **Images on spec document and Visual comments.** `comment <file-path> <body>` takes `--attach <file>`, once per image (PNG, JPEG, GIF or WebP, at most ten); with an image the body may be empty (`""`). `edit-comment` takes `--attach` too and adds images to a comment you wrote.
