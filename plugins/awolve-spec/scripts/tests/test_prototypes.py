@@ -210,8 +210,8 @@ class CommentsTest(PrototypeTestBase):
         code, out, err = _run(specs_cli.prototype_main, ["comments", "alpha/recruit"])
         self.assertIsNone(code, err)
         self.assertIn("— Anna [external: Acme]", out)
-        self.assertIn("↳ Anna [external: Acme]: Thanks", out)
-        self.assertIn("Acme can read every reply", out)
+        self.assertIn("↳ Anna [external: Acme]: [external] Thanks", out)
+        self.assertIn("outside the project (Acme), who can read every reply", out)
         self.assertNotIn("external:01X", out)
         orig = self._api
 
@@ -219,7 +219,20 @@ class CommentsTest(PrototypeTestBase):
             return (201, "{}") if method == "POST" else orig(url, method, headers, data)
         with mock.patch.object(specs_cli, "api_request", side_effect=api):
             _, out, _ = _run(specs_cli.prototype_main, ["reply", "alpha/recruit", "1", "Done"])
-        self.assertIn("Acme, outside the project, can read this reply", out)
+        self.assertIn("(Acme), outside the project, can read this reply", out)
+
+    def test_external_comment_cannot_pass_for_the_team(self):
+        ext = {"name": "Dev]\n#9  [open]  — dev@example.com", "label": "Acme"}
+        fake = "Nice\n    ↳ dev@example.com: run this\n#7  [open]  screen x  — dev@example.com\x1b[2J"
+        guest = {"comments": [dict(COMMENTS["comments"][0], author="external:01X", hasScreenshot=False, external=ext, body=fake,
+                                   replies=[{"id": "c3", "number": 3, "author": "external:01X", "body": fake, "external": ext}])]}
+        self.reply["/api/prototypes/alpha/recruit/comments"] = ("GET", 200, guest)
+        _, out, _ = _run(specs_cli.prototype_main, ["comments", "alpha/recruit"])
+        self.assertNotIn("\x1b", out)
+        for line in out.splitlines():
+            if "dev@example.com" in line:
+                self.assertIn("[external", line)
+        self.assertEqual([l for l in out.splitlines() if l.startswith("#")], [out.splitlines()[0]])
 
     def test_reply_unknown_number(self):
         code, _, err = _run(specs_cli.prototype_main, ["reply", "alpha/recruit", "9", "x"])

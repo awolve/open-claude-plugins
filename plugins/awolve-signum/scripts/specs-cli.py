@@ -11076,8 +11076,25 @@ def _proto_author(c):
     """Who wrote a comment. A guest with an external login has no email: their name and who the login is for."""
     ext = c.get("external")
     if ext:
-        return f"{ext.get('name') or 'Guest'} [external: {ext.get('label') or 'outside the project'}]"
+        return f"{_proto_plain(ext.get('name')) or 'Guest'} [external: {_proto_label(ext)}]"
     return c.get("author")
+
+
+def _proto_plain(s):
+    """A typed name on one line, without control characters or the brackets the external mark is made of."""
+    s = re.sub(r"\s+", " ", s or "")
+    return "".join(ch for ch in s if ch.isprintable() and ch not in "[]").strip()
+
+
+def _proto_label(ext):
+    return _proto_plain(ext.get("label")) or "outside the project"
+
+
+def _proto_body_lines(c):
+    """A comment's text as lines to print indented. Each line a guest wrote carries the mark, so none can pass for ours."""
+    mark = "[external] " if c.get("external") else ""
+    return [mark + "".join(ch for ch in line if ch.isprintable() or ch == "\t")
+            for line in (c.get("body") or "").strip().splitlines() or [""]]
 
 
 def prototype_comments(ref, open_only=False, as_json=False, screenshots=True):
@@ -11103,15 +11120,18 @@ def prototype_comments(ref, open_only=False, as_json=False, screenshots=True):
         print(f"No {'open ' if open_only else ''}comments on {project}/{name}.")
         return
     for c in comments:
-        screen = c.get("screenLabel") or c.get("screen") or "main"
+        screen = _proto_plain(c.get("screenLabel") or c.get("screen")) or "main"
         state = "resolved" if c.get("resolved") else "open"
         print(f"#{c['number']}  [{state}]  screen {screen}  v{c.get('version')}  spot {_spot(c)}  — {_proto_author(c)}")
-        for line in (c.get("body") or "").splitlines() or [""]:
+        for line in _proto_body_lines(c):
             print(f"    {line}")
         for r in c.get("replies") or []:
-            print(f"    ↳ {_proto_author(r)}: {(r.get('body') or '').strip()}")
+            first, *rest = _proto_body_lines(r)
+            print(f"    ↳ {_proto_author(r)}: {first}")
+            for line in rest:
+                print(f"        {line}")
         if c.get("external"):
-            print(f"    note: from outside the project. {c['external'].get('label') or 'The guest'} can read every reply to this comment.")
+            print(f"    note: from outside the project ({_proto_label(c['external'])}), who can read every reply to this comment.")
         if c.get("screenshotFile"):
             print(f"    screenshot: {c['screenshotFile']}")
         elif c.get("hasScreenshot"):
@@ -11143,7 +11163,7 @@ def prototype_reply(ref, number, text):
         _suggestion_fail("reply", status, payload, body)
     print(f"Signum: replied to #{n} on {project}/{name}")
     if target.get("external"):
-        print(f"  {target['external'].get('label') or 'The guest'}, outside the project, can read this reply.")
+        print(f"  Its writer ({_proto_label(target['external'])}), outside the project, can read this reply.")
 
 
 def prototype_describe(ref, description=None, title=None, status=None):
