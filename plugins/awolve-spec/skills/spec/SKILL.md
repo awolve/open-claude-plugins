@@ -152,12 +152,12 @@ Full subcommand surface:
 | `update-bug <project-id> <bug-number> [--title T] [--description T] [--severity S] [--assignee EMAIL\|--unassign] [--tags a,b \| --add-tag T \| --remove-tag T \| --clear-tags] [--epic E<n>\|none]` | Edit a bug's title, description, severity, or assignee. `--epic E<n>` puts the bug under an epic, `--epic none` takes it out (bugs use this, not `epic-set`, since `#N` there means an item). For status changes use `set-bug-status`; to attach resolution notes prefer `bug-comment` so the original report stays intact. Assigning needs `bug:write:any` — a reporter can edit their own bug's wording but not hand it to someone. |
 | `set-bug-status <project-id> <bug-number> <status>` | Change bug status (open/triaged/in_progress/ready_for_retest/resolved/closed) |
 | `bug-comments <project-id> <bug-number> [--json]` | List the comment thread on a bug (oldest-first). Comment UUIDs shown in brackets so they can be passed to edit/delete commands. |
-| `bug-comment <project-id> <bug-number> <body>` | Add a comment to a bug |
-| `edit-bug-comment <project-id> <bug-number> <comment-id> <body>` | Edit a bug comment (author or internal user). Audited. |
+| `bug-comment <project-id> <bug-number> <body> [--attach image ...]` | Add a comment to a bug, with images when given |
+| `edit-bug-comment <project-id> <bug-number> <comment-id> <body> [--attach image ...]` | Edit a bug comment, adding images when given (author only). Audited. |
 | `delete-bug-comment <project-id> <bug-number> <comment-id>` | Delete a bug comment (author or internal user). Hard delete, audited. Confirm with user before calling — visible. |
-| `edit-comment <comment-id> <body>` | Edit a spec-doc comment (author only). Audited (`comment.update`). |
+| `edit-comment <comment-id> <body> [--attach image ...]` | Edit a spec-doc comment, adding images when given (author only). Audited (`comment.update`). |
 | `delete-comment <comment-id>` | Delete a spec-doc comment (author only). Hard delete, audited. Confirm with user before calling — visible. |
-| `comments <file-path>` / `comment <file-path> <body> [--inline --anchor <text>]` | Read / add comments |
+| `comments <file-path>` / `comment <file-path> <body> [--inline --anchor <text>] [--attach image ...]` | Read / add comments. `--attach`, once per image (PNG, JPEG, GIF or WebP, at most ten), puts images on the comment. A comment's images are listed as `image: <filename>  [attachment: <id>]`; save one with `download-attachment <id> <out-path>` and read the file to see it. |
 | `resolve-comment <comment-id>` | Resolve a comment |
 | `prototype push <project>/<name> <folder> [--title T] [--description T] [--source <folder>] [--force]` / `prototype list <project>` | Push a prototype folder as its next version (`--source` keeps a framework prototype's source with it; `--force` pushes from a folder that holds an older version) / list a project's prototypes |
 | `prototype pull <project>/<name> <folder> [--version <n>] [--built] [--force]` | Unpack a version into a folder (`prototypes/<name>` by default): the source when it has one, else the pushed files. `--built` gives the pushed files anyway; `--force` empties the folder first |

@@ -85,6 +85,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" visual list <project-id>
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" comments <path-to-the-visual>
    ```
 
+   A reviewer may have put an image on a comment (a reference, a sketch): it is listed as `image: <filename>  [attachment: <id>]`. Save it with `specs-cli.py download-attachment <id> <out-path>` and read the file.
+
    An area comment prints as `#3 box (596,118)–(684,170) on v1: Logo is too small`. Coordinates are design pixels from the top-left of the page at the design width. An arrow prints `arrow (x1,y1)→(x2,y2)` and points at its end point. `on v1` is the version the comment was made on; the page may have moved since.
 2. Find the element at that spot in the HTML, change it, and save. The hook pushes a new version.
 3. Answer on the Visual with a comment that names the number, e.g. `#3: logo is now 48 px high`:

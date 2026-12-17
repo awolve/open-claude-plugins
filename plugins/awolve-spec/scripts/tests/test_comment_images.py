@@ -33,9 +33,9 @@ def _env(routes, multipart=None):
 
     def fake_api(url, method="GET", headers=None, data=None):
         calls.append((method, url, data))
-        key = (method, url[len(API):])
-        if key in routes:
-            return routes[key]
+        for key in ((method, url[len(API):]), (method, url)):
+            if key in routes:
+                return routes[key]
         raise AssertionError(f"unexpected request {method} {url}")
 
     def fake_form(url, method, headers, content_type, body_bytes):
@@ -137,6 +137,56 @@ class CommentImagesTest(unittest.TestCase):
             specs_cli.list_bug_comments("proj", "1")
         self.assertIn("Look", out.getvalue())
         self.assertNotIn("image:", out.getvalue())
+
+
+class DocCommentImagesTest(unittest.TestCase):
+    """`comment` and `edit-comment` on a spec document or a Visual."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.png = os.path.join(self.dir.name, "sketch.png")
+        with open(self.png, "wb") as f:
+            f.write(b"\x89PNG")
+
+    def _doc(self):
+        return mock.patch.object(specs_cli, "resolve_doc_id", return_value=(CFG, {"Authorization": "Bearer x"}, SERVICE_URL, "d1"))
+
+    def test_comment_with_an_image_is_a_form_with_its_type(self):
+        with _env({}) as (out, _err, calls, forms), self._doc():
+            specs_cli.add_comment("design.md", "Like this", inline=True, anchor_text="the header", images=[self.png])
+        method, url, _ct, body = forms[0]
+        self.assertEqual((method, url, calls), ("POST", f"{SERVICE_URL}/api/documents/d1/comments", []))
+        self.assertIn(b'name="body"\r\n\r\nLike this', body)
+        self.assertIn(b'name="type"\r\n\r\ninline', body)
+        self.assertIn(b'name="anchorText"\r\n\r\nthe header', body)
+        self.assertIn(b'name="images"; filename="sketch.png"', body)
+        self.assertIn("with 1 image(s)", out.getvalue())
+
+    def test_comment_needs_text_or_an_image(self):
+        with _env({}) as (_out, err, _calls, forms), self._doc():
+            with self.assertRaises(SystemExit):
+                specs_cli.add_comment("design.md", "")
+            specs_cli.add_comment("design.md", "", images=[self.png])
+        self.assertIn("comment body is required", err.getvalue())
+        self.assertEqual(len(forms), 1)
+
+    def test_edit_comment_adds_images_with_a_patch(self):
+        with _env({}, multipart=(200, json.dumps({"id": "c1", "attachments": [IMAGE]}))) as (out, _err, _calls, forms), \
+             mock.patch.object(specs_cli, "_init_and_auth", return_value=(CFG, {"Authorization": "Bearer x"}, SERVICE_URL)):
+            specs_cli.edit_comment("c1", "Now with a sketch", images=[self.png])
+        self.assertEqual(forms[0][:2], ("PATCH", f"{SERVICE_URL}/api/comments/c1"))
+        self.assertIn("1 image(s) added", out.getvalue())
+
+    def test_the_list_shows_images_on_a_comment_and_on_a_reply(self):
+        reply = {"id": "r1", "author": "bo@example.com", "body": "And this", "createdAt": "2026-12-17T10:00:00Z",
+                 "attachments": [{"id": "a2", "filename": "reply.png"}]}
+        comment = {"id": "c1", "author": "ada@example.com", "body": "Look", "type": "thread", "createdAt": "2026-12-17T09:00:00Z",
+                   "attachments": [IMAGE], "replies": [reply]}
+        with _env({("GET", f"{SERVICE_URL}/api/documents/d1/comments"): (200, json.dumps([comment]))}) as (out, _err, _calls, _forms), self._doc():
+            specs_cli.list_comments("design.md")
+        self.assertIn("    image: shot.png  [attachment: a1]", out.getvalue())
+        self.assertIn("        image: reply.png  [attachment: a2]", out.getvalue())
 
 
 if __name__ == "__main__":

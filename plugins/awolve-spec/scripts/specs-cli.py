@@ -220,10 +220,10 @@ Usage:
     specs-cli.py tag-delete <project-id> <tag> [--force]
                                        — Delete a tag. A tag in use needs --force, which detaches it everywhere
     specs-cli.py comments <file-path>  — List comments on a spec document
-    specs-cli.py comment <file-path> <body> [--inline --anchor <text>]
+    specs-cli.py comment <file-path> <body> [--inline --anchor <text>] [--attach image ...]
                                        — Add a comment to a spec document
     specs-cli.py resolve-comment <comment-id> — Resolve a comment
-    specs-cli.py edit-comment <comment-id> <body>
+    specs-cli.py edit-comment <comment-id> <body> [--attach image ...]
                                        — Edit a spec-doc comment (author only). Audited.
     specs-cli.py delete-comment <comment-id>
                                        — Delete a spec-doc comment (author only). Hard delete, audited.
@@ -1075,9 +1075,11 @@ def _print_comment(c):
     else:
         print(f"    {body}")
     # The service nests replies under their parent; a reply carries no anchor.
+    _print_comment_images(c.get("attachments"))
     for r in c.get("replies") or []:
         print(f"      ↳ {r.get('author', '?')} ({(r.get('createdAt') or '?')[:10]}) [{r.get('id', '?')}]")
         print(f"        {r.get('body', '')}")
+        _print_comment_images(r.get("attachments"), indent="        ")
     print()
 
 
@@ -1109,13 +1111,22 @@ def _format_area(c):
     return out
 
 
-def add_comment(file_path, body, inline=False, anchor_text=None):
-    """Add a comment to a spec document."""
+def add_comment(file_path, body, inline=False, anchor_text=None, images=None):
+    """Add a comment to a spec document, with images when given."""
+    if not images and not (body or "").strip():
+        print("Signum: comment body is required", file=sys.stderr)
+        sys.exit(1)
     _, headers, service_url, doc_id, *_ = resolve_doc_id(file_path)
 
     payload = {"body": body, "type": "inline" if inline else "thread"}
     if inline and anchor_text:
         payload["anchorText"] = anchor_text
+
+    if images:
+        fields = {k: v for k, v in payload.items() if k != "body"}
+        comment = _send_comment_form(headers, f"{service_url}/api/documents/{doc_id}/comments", "POST", (body or "").strip(), images, fields)
+        print(f"Signum: comment added with {len(images)} image(s) — id {comment.get('id', '?')}")
+        return
 
     try:
         status_code, resp = api_request(
@@ -1157,13 +1168,18 @@ def resolve_comment(comment_id):
     print(f"Signum: comment {comment_id} resolved")
 
 
-def edit_comment(comment_id, body_text):
-    """Edit the body of a spec-doc comment. Author-only on the server."""
-    if not body_text or not body_text.strip():
+def edit_comment(comment_id, body_text, images=None):
+    """Edit the body of a spec-doc comment, adding images when given. Author-only on the server."""
+    if not images and (not body_text or not body_text.strip()):
         print("Signum: comment body is required", file=sys.stderr)
         sys.exit(1)
 
     _, headers, service_url = _init_and_auth()
+
+    if images:
+        _send_comment_form(headers, f"{service_url}/api/comments/{comment_id}", "PATCH", (body_text or "").strip(), images)
+        print(f"Signum: comment {comment_id} edited, {len(images)} image(s) added")
+        return
 
     try:
         status_code, resp = api_request(
@@ -4860,8 +4876,9 @@ def _comment_body_for(body_text, images, command):
     return _require_comment_body(body_text, command)
 
 
-def _comment_images_form(body_text, files):
-    """A multipart/form-data body with the comment text and its images.
+def _comment_images_form(body_text, files, fields=None):
+    """A multipart/form-data body with the comment text and its images, and
+    any other text `fields` the route takes (a document comment's `type`).
 
     Returns (content_type, body_bytes). Exits when a file is missing or is
     not an image the service takes."""
@@ -4877,6 +4894,15 @@ def _comment_images_form(body_text, files):
         b"",
         (body_text or "").encode("utf-8"),
     ]
+    for name, value in (fields or {}).items():
+        if value is None:
+            continue
+        parts += [
+            f"--{boundary}".encode(),
+            f'Content-Disposition: form-data; name="{name}"'.encode(),
+            b"",
+            str(value).encode("utf-8"),
+        ]
     for path in files:
         if not os.path.isfile(path):
             print(f"Signum: file not found: {path}", file=sys.stderr)
@@ -4926,16 +4952,25 @@ def _send_comment_with_images(headers, service_url, item_id, body_text, files, c
     """Post a comment with images, or add images to one (`comment_id`).
 
     Returns the comment as the service answers it. Exits on any failure."""
-    content_type, body_bytes = _comment_images_form(body_text, files)
     url = f"{service_url}/api/portal/items/{urllib.parse.quote(item_id, safe='')}/comments"
     if comment_id:
         url += f"/{urllib.parse.quote(comment_id, safe='')}"
+    return _send_comment_form(headers, url, "PATCH" if comment_id else "POST", body_text, files)
+
+
+def _send_comment_form(headers, url, method, body_text, files, fields=None):
+    """Send a comment with images as a form to `url`. A PATCH adds images to
+    a comment that exists.
+
+    Returns the comment as the service answers it. Exits on any failure."""
+    editing = method == "PATCH"
+    content_type, body_bytes = _comment_images_form(body_text, files, fields)
     try:
-        status_code, resp = _multipart_request(url, "PATCH" if comment_id else "POST", headers, content_type, body_bytes)
+        status_code, resp = _multipart_request(url, method, headers, content_type, body_bytes)
     except ConnectionError as e:
         print(f"Signum: failed to send comment — {e}", file=sys.stderr)
         sys.exit(1)
-    if status_code == 403 and comment_id:
+    if status_code == 403 and editing:
         print("Signum: you can only edit your own comments", file=sys.stderr)
         sys.exit(1)
     if status_code not in (200, 201):
@@ -12472,25 +12507,27 @@ def main():
             sys.exit(1)
         list_comments(args[1], as_json="--json" in args)
     elif cmd == "comment":
+        args, files = _split_attach(args)
         if len(args) < 3:
-            print("Usage: specs-cli.py comment <file-path> <body> [--inline --anchor <text>]", file=sys.stderr)
+            print("Usage: specs-cli.py comment <file-path> <body> [--inline --anchor <text>] [--attach image ...]", file=sys.stderr)
             sys.exit(1)
         inline = "--inline" in args
         anchor = None
         for i, a in enumerate(args):
             if a == "--anchor" and i + 1 < len(args):
                 anchor = args[i + 1]
-        add_comment(args[1], args[2], inline=inline, anchor_text=anchor)
+        add_comment(args[1], args[2], inline=inline, anchor_text=anchor, images=files or None)
     elif cmd == "resolve-comment":
         if len(args) < 2:
             print("Usage: specs-cli.py resolve-comment <comment-id>", file=sys.stderr)
             sys.exit(1)
         resolve_comment(args[1])
     elif cmd == "edit-comment":
+        args, files = _split_attach(args)
         if len(args) < 3:
-            print("Usage: specs-cli.py edit-comment <comment-id> <body>", file=sys.stderr)
+            print("Usage: specs-cli.py edit-comment <comment-id> <body> [--attach image ...]", file=sys.stderr)
             sys.exit(1)
-        edit_comment(args[1], args[2])
+        edit_comment(args[1], args[2], images=files or None)
     elif cmd == "delete-comment":
         if len(args) < 2:
             print("Usage: specs-cli.py delete-comment <comment-id>", file=sys.stderr)

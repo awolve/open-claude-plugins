@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.86.0 — 2026-12-17 — Björn Allvin
+
+- **Images on spec document and Visual comments.** `comment <file-path> <body>` takes `--attach <file>`, once per image (PNG, JPEG, GIF or WebP, at most ten); with an image the body may be empty (`""`). `edit-comment` takes `--attach` too and adds images to a comment you wrote.
+- **`comments` shows them.** Each comment's and reply's images are listed as `image: <filename>  [attachment: <id>]` (and as `attachments` with `--json`); `download-attachment <id> <out-path>` saves one.
+- Needs a Signum service with images on document comments. Against an older one `--attach` stops with a message.
+
 ## 0.85.0 — 2026-12-16 — Björn Allvin
 
 - **Images on comments.** `bug-comment` and `backlog-comment` take `--attach <file>`, once per image (PNG, JPEG, GIF or WebP, at most ten), and the images show as thumbnails under the comment in the portal. With an image the text may be empty. `edit-bug-comment` and `edit-backlog-comment` take `--attach` too and add images to a comment you wrote.

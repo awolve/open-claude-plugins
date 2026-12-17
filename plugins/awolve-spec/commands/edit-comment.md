@@ -27,6 +27,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" edit-comment 7f5d… "Secti
 
 ## Notes
 
+- **Add images:** `--attach <file>`, once per image (PNG, JPEG, GIF or WebP; ten on a comment in all), adds them to the comment. The body is still the full replacement text, so pass the current text to keep it. An image is removed with `/awolve-spec:delete-attachment <attachment-id>`.
 - Use `/awolve-spec:comments <file-path>` first to find the comment ID.
 - 403 means you aren't the author. Add a follow-up comment via `/awolve-spec:comment` instead.
 - To mark a comment resolved (instead of editing it), use `/awolve-spec:resolve-comment`.
