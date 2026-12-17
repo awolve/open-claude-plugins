@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.88.0 — 2026-12-17 — Björn Allvin
+
+- **Personal drafts.** `draft create <spec-file> <copy>` makes a draft from a private copy outside the synced folder. Only you see it in Signum, as "Draft (personal)", and every save of the copy updates it, also when a Bash command changed the copy (pushed when the turn ends). `draft list`, `show` (says where the copy is), `diff`, and `update` (link a moved or new copy, or move its base after merging the latest version in).
+- **Finish it** with `draft send` (it becomes a suggestion), `draft publish [--merge|--force]` (the next version, for those who may write versions) or `draft discard`. Each removes the link from the copy, so later saves change nothing.
+- A synced spec file never carries the draft lines, even when a copy is moved over it. Needs Signum 0.210.0; against an older service the `draft` commands fail and nothing else changes.
+
 ## 0.87.0 — 2026-12-17 — Björn Allvin
 
 - **Prototype comments from outside the project are marked.** Someone with an external login to one prototype can comment on it. `prototype comments` shows their name and `[external: <who>]`, and starts each line they wrote with `[external]`, so their text can't pass for the team's or the CLI's. `prototype reply` says when someone outside can read the reply.
