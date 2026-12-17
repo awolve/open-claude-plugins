@@ -202,6 +202,25 @@ class CommentsTest(PrototypeTestBase):
         self.assertEqual(posted, [(f"{SERVICE}/api/prototypes/alpha/recruit/comments", {"parentId": "c1", "body": "Fixed in v2"})])
         self.assertIn("replied to #1", out)
 
+    def test_external_comment_is_marked(self):
+        ext = {"name": "Anna", "label": "Acme"}
+        guest = {"comments": [dict(COMMENTS["comments"][0], author="external:01X", hasScreenshot=False, external=ext,
+                                   replies=[{"id": "c3", "number": 3, "author": "external:01X", "body": "Thanks", "external": ext}])]}
+        self.reply["/api/prototypes/alpha/recruit/comments"] = ("GET", 200, guest)
+        code, out, err = _run(specs_cli.prototype_main, ["comments", "alpha/recruit"])
+        self.assertIsNone(code, err)
+        self.assertIn("— Anna [external: Acme]", out)
+        self.assertIn("↳ Anna [external: Acme]: Thanks", out)
+        self.assertIn("Acme can read every reply", out)
+        self.assertNotIn("external:01X", out)
+        orig = self._api
+
+        def api(url, method="GET", headers=None, data=None):
+            return (201, "{}") if method == "POST" else orig(url, method, headers, data)
+        with mock.patch.object(specs_cli, "api_request", side_effect=api):
+            _, out, _ = _run(specs_cli.prototype_main, ["reply", "alpha/recruit", "1", "Done"])
+        self.assertIn("Acme, outside the project, can read this reply", out)
+
     def test_reply_unknown_number(self):
         code, _, err = _run(specs_cli.prototype_main, ["reply", "alpha/recruit", "9", "x"])
         self.assertEqual(code, 1)

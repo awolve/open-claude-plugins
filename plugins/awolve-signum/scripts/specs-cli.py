@@ -11072,6 +11072,14 @@ def _spot(c):
     return f"{round(c['spotX'] * 100)}%, {round(c['spotY'] * 100)}%"
 
 
+def _proto_author(c):
+    """Who wrote a comment. A guest with an external login has no email: their name and who the login is for."""
+    ext = c.get("external")
+    if ext:
+        return f"{ext.get('name') or 'Guest'} [external: {ext.get('label') or 'outside the project'}]"
+    return c.get("author")
+
+
 def prototype_comments(ref, open_only=False, as_json=False, screenshots=True):
     """Comments with screen, version, spot, author and text; screenshots saved under ~/.claude-specs/proto/<project>/<name>/."""
     project, name = _proto_ref(ref)
@@ -11097,11 +11105,13 @@ def prototype_comments(ref, open_only=False, as_json=False, screenshots=True):
     for c in comments:
         screen = c.get("screenLabel") or c.get("screen") or "main"
         state = "resolved" if c.get("resolved") else "open"
-        print(f"#{c['number']}  [{state}]  screen {screen}  v{c.get('version')}  spot {_spot(c)}  — {c.get('author')}")
+        print(f"#{c['number']}  [{state}]  screen {screen}  v{c.get('version')}  spot {_spot(c)}  — {_proto_author(c)}")
         for line in (c.get("body") or "").splitlines() or [""]:
             print(f"    {line}")
         for r in c.get("replies") or []:
-            print(f"    ↳ {r.get('author')}: {(r.get('body') or '').strip()}")
+            print(f"    ↳ {_proto_author(r)}: {(r.get('body') or '').strip()}")
+        if c.get("external"):
+            print(f"    note: from outside the project. {c['external'].get('label') or 'The guest'} can read every reply to this comment.")
         if c.get("screenshotFile"):
             print(f"    screenshot: {c['screenshotFile']}")
         elif c.get("hasScreenshot"):
@@ -11132,6 +11142,8 @@ def prototype_reply(ref, number, text):
     if status not in (200, 201):
         _suggestion_fail("reply", status, payload, body)
     print(f"Signum: replied to #{n} on {project}/{name}")
+    if target.get("external"):
+        print(f"  {target['external'].get('label') or 'The guest'}, outside the project, can read this reply.")
 
 
 def prototype_describe(ref, description=None, title=None, status=None):
