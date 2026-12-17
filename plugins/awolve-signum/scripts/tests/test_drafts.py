@@ -144,6 +144,12 @@ class HookTest(DraftTestBase):
         self._hook(plain)
         self.assertEqual(self.calls, [])
 
+    def test_a_header_id_that_is_not_an_id_sends_nothing(self):
+        for bad in ["../documents/d1/versions", "dr-1/send", "dr 1", "dr-1?x=1"]:
+            path = self._copy(f"---\nsignum_draft: {bad}\n---\n\n# Design\n\nNew.", name="evil.md")
+            self._hook(path)
+        self.assertEqual(self.calls, [])
+
     def test_works_with_no_specs_config(self):
         copy = self._linked_copy()
         with mock.patch.object(specs_cli.config, "read_config", return_value=None):
@@ -169,6 +175,32 @@ class HookTest(DraftTestBase):
         _, _, err = self._hook(copy)
         self.assertEqual(specs_cli.parse_frontmatter(_read(copy))[0]["signum_draft"], "dr-1")
         self.assertIn("keeps its link", err)
+
+    def test_after_a_404_the_same_text_goes_again_once_the_draft_is_back(self):
+        copy = self._linked_copy()
+        self.replies = [(404, json.dumps({"error": "Draft not found"}))]
+        self._hook(copy)
+        # The Stop hook waits a while after a miss...
+        with mock.patch.object(specs_cli.sys, "stdin", io.StringIO("")), mock.patch.object(specs_cli, "sweep_changed_specs"):
+            _run(specs_cli.handle_stop)
+        self.assertEqual(len(self.calls), 1)
+        # ...but the next save sends the unchanged text again, and it lands.
+        self.replies = [(200, json.dumps({"changed": True}))]
+        self._hook(copy)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(self.calls[-1][0:2], ("PUT", f"{SERVICE}/api/drafts/dr-1"))
+        self.assertNotIn("missed_at", draft_store.get("dr-1"))
+
+    def test_the_stop_hook_retries_a_miss_after_the_wait(self):
+        copy = self._linked_copy()
+        self.replies = [(404, json.dumps({"error": "Draft not found"}))]
+        self._hook(copy)
+        later = draft_store.get("dr-1")["missed_at"] + draft_store.RETRY_MISSED_S + 1
+        self.replies = [(200, json.dumps({"changed": True}))]
+        with mock.patch.object(draft_store.time, "time", return_value=later), \
+                mock.patch.object(specs_cli.sys, "stdin", io.StringIO("")), mock.patch.object(specs_cli, "sweep_changed_specs"):
+            _run(specs_cli.handle_stop)
+        self.assertEqual(len(self.calls), 2)
 
     def test_a_network_failure_is_retried_by_the_stop_hook(self):
         copy = self._linked_copy()
@@ -232,6 +264,12 @@ class FinishTest(DraftTestBase):
             self.assertNotIn("signum_draft", specs_cli.parse_frontmatter(_read(copy))[0], action)
             self.assertIsNone(draft_store.get("dr-1"), action)
             self.assertIn("no longer updates the draft", out, action)
+
+    def test_a_bad_id_on_the_command_line_is_refused(self):
+        code, _, err = self._main("publish", "../suggestions/s-1/accept")
+        self.assertEqual(code, 1)
+        self.assertIn("is not a draft id", err)
+        self.assertEqual(self.calls, [])
 
     def test_publish_sends_merge_or_force(self):
         self._linked_copy()

@@ -1036,6 +1036,19 @@ DRAFT_USAGE = """Usage:
 
 DRAFT_HEADER_KEYS = ("signum_draft", "signum_base")
 
+# A draft id is a UUID (letters, digits, dashes). Anything else in a header or on the command line is
+# refused: the id goes into an authenticated request's path, and a file's
+# header is text anyone could have written.
+DRAFT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,63}$")
+
+
+def valid_draft_id(value):
+    return isinstance(value, str) and bool(DRAFT_ID.match(value))
+
+
+def _draft_url(service_url, draft_id, tail=""):
+    return f"{service_url}/api/drafts/{urllib.parse.quote(draft_id, safe='')}{tail}"
+
 
 def set_draft_header(path, draft_id=None, base=None):
     """Write the draft lines into a copy's header, or remove them (draft_id None). The rest of the file stays."""
@@ -1066,7 +1079,7 @@ def _draft_of_copy(path):
         return None
     meta, body = parse_frontmatter(text)
     draft_id = meta.get("signum_draft")
-    if not draft_id:
+    if not draft_id or not valid_draft_id(str(draft_id)):
         return None
     base = meta.get("signum_base")
     return str(draft_id), base if isinstance(base, int) else None, strip_frontmatter(body).strip()
@@ -1163,7 +1176,7 @@ def draft_list(spec_file=None, as_json=False):
 def draft_show(draft_id, out=None, as_json=False):
     """One draft: its state, base, link, the copy on this machine, and its text."""
     headers, service_url, cfg = _suggestion_service()
-    status, d, body = _suggestion_call(f"{service_url}/api/drafts/{draft_id}", headers, "show")
+    status, d, body = _suggestion_call(_draft_url(service_url, draft_id), headers, "show")
     if status != 200:
         _suggestion_fail("show", status, d, body)
     if as_json:
@@ -1192,7 +1205,7 @@ def draft_show(draft_id, out=None, as_json=False):
 
 def draft_diff(draft_id, against="base"):
     headers, service_url, _ = _suggestion_service()
-    status, payload, body = _suggestion_call(f"{service_url}/api/drafts/{draft_id}/diff?against={against}", headers, "diff")
+    status, payload, body = _suggestion_call(_draft_url(service_url, draft_id, f"/diff?against={against}"), headers, "diff")
     if status != 200:
         _suggestion_fail("diff", status, payload, body)
     print(payload.get("diff", ""))
@@ -1208,7 +1221,7 @@ def draft_update(draft_id, copy_path, base=None):
     data = {"content": content}
     if base is not None:
         data["baseVersion"] = base
-    status, payload, body = _suggestion_call(f"{service_url}/api/drafts/{draft_id}", headers, "update", method="PUT", data=data)
+    status, payload, body = _suggestion_call(_draft_url(service_url, draft_id), headers, "update", method="PUT", data=data)
     if status == 409:
         print(f"Signum: this draft is {payload.get('state', 'finished')}; it takes no more changes. Nothing was linked.", file=sys.stderr)
         sys.exit(1)
@@ -1229,7 +1242,7 @@ def draft_update(draft_id, copy_path, base=None):
 def draft_finish(draft_id, action, value=None):
     """send / publish / discard. Each ends the draft and unlinks its copy."""
     headers, service_url, _ = _suggestion_service()
-    base = f"{service_url}/api/drafts/{draft_id}"
+    base = _draft_url(service_url, draft_id)
     if action == "send":
         status, payload, body = _suggestion_call(f"{base}/send", headers, "send", "POST", {"note": value} if value is not None else {})
     elif action == "publish":
@@ -1280,7 +1293,7 @@ def push_draft_copy(path):
             data["baseVersion"] = base
         name = os.path.basename(path)
         try:
-            status, body = api_request(f"{service_url}/api/drafts/{draft_id}", method="PUT", headers=headers, data=data)
+            status, body = api_request(_draft_url(service_url, draft_id), method="PUT", headers=headers, data=data)
         except ConnectionError as e:
             print(f"Signum: draft not updated from {name} — {e}. It is tried again when the turn ends.", file=sys.stderr)
             return
@@ -1297,7 +1310,7 @@ def push_draft_copy(path):
         elif status == 404:
             # Drafts are never deleted: a 404 is another login, another service,
             # or lost project access, which may come back. Keep the link.
-            draft_store.put(draft_id, abs_path, service_url, pushed)
+            draft_store.mark_missed(draft_id, abs_path, service_url)
             print(f"Signum: no draft {draft_id} for this login at {service_url}; {name} keeps its link. Check /awolve-signum:status.", file=sys.stderr)
         elif status == 401:
             print("Signum: draft not updated — authentication expired. Run /awolve-signum:login.", file=sys.stderr)
@@ -1319,7 +1332,7 @@ def maybe_push_draft(file_path):
             meta, _ = parse_frontmatter(f.read(2048))
     except (IOError, OSError, UnicodeDecodeError):
         return False
-    if not meta.get("signum_draft"):
+    if not meta.get("signum_draft") or not valid_draft_id(str(meta.get("signum_draft"))):
         return False
     cfg = config.read_config()
     if cfg and config.find_project_for_file(cfg, abs_path):
@@ -1338,6 +1351,8 @@ def sweep_draft_copies():
         for draft_id, entry in entries.items():
             if entry.get("service_url") and entry["service_url"] != current:
                 continue
+            if draft_store.recently_missed(entry):
+                continue  # the service did not know it a moment ago; a save, or a later turn, tries again
             if _copy_where(draft_id):
                 push_draft_copy(entry["path"])
     except Exception as e:
@@ -1371,6 +1386,12 @@ def draft_main(args):
             print(DRAFT_USAGE, file=sys.stderr)
             sys.exit(1)
 
+    def need_id(n):
+        need(n)
+        if not valid_draft_id(rest[0]):
+            print(f"Signum: '{rest[0]}' is not a draft id (see `draft list`)", file=sys.stderr)
+            sys.exit(1)
+
     if sub == "create":
         note = opt("--note")
         need(2)
@@ -1381,15 +1402,15 @@ def draft_main(args):
     elif sub == "show":
         out = opt("--out")
         as_json = flag("--json")
-        need(1)
+        need_id(1)
         draft_show(rest[0], out=out, as_json=as_json)
     elif sub == "diff":
         against = opt("--against") or "base"
-        need(1)
+        need_id(1)
         draft_diff(rest[0], "latest" if against == "latest" else "base")
     elif sub == "update":
         base = opt("--base")
-        need(2)
+        need_id(2)
         if base is not None:
             try:
                 base = int(base.lstrip("vV"))
@@ -1399,14 +1420,14 @@ def draft_main(args):
         draft_update(rest[0], rest[1], base)
     elif sub == "send":
         note = opt("--note")
-        need(1)
+        need_id(1)
         draft_finish(rest[0], "send", note)
     elif sub == "publish":
         merge, force = flag("--merge"), flag("--force")
-        need(1)
+        need_id(1)
         draft_finish(rest[0], "publish", "merge" if merge else "force" if force else None)
     elif sub == "discard":
-        need(1)
+        need_id(1)
         draft_finish(rest[0], "discard")
     else:
         print(DRAFT_USAGE, file=sys.stderr)

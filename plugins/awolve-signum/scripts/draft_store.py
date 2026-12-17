@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 import tempfile
+import time
 
 import conflict_store
 
@@ -66,8 +67,30 @@ def put(draft_id, path, service_url, pushed_hash=None):
     entry["service_url"] = service_url
     if pushed_hash is not None:
         entry["hash"] = pushed_hash
+        entry.pop("missed_at", None)
     data[draft_id] = entry
     _save(data)
+
+
+def mark_missed(draft_id, path, service_url):
+    """The service did not know the draft (another login, lost access). The
+    text is not marked as pushed, so it goes again once the draft is back;
+    the Stop hook waits RETRY_MISSED_S before trying again."""
+    data = load()
+    entry = data.get(draft_id) or {}
+    entry["path"] = os.path.abspath(path)
+    entry["service_url"] = service_url
+    entry["missed_at"] = time.time()
+    data[draft_id] = entry
+    _save(data)
+
+
+RETRY_MISSED_S = 15 * 60
+
+
+def recently_missed(entry, now=None):
+    at = entry.get("missed_at")
+    return isinstance(at, (int, float)) and ((now or time.time()) - at) < RETRY_MISSED_S
 
 
 def remove(draft_id):
