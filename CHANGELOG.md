@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.89.0 — 2026-12-23 — Björn Allvin
+
+- **Titles and descriptions on Visuals.** `visual describe <path> "<description>" [--title "..."]` sets what people see in Signum, without a new version, also on a Done or Archived Visual. `visual list` prints the title.
+- **The visual skill asks for both on every Visual,** written in the page as `<title>` and `<meta name="description">`. New versions update them until someone edits them in Signum.
+- Needs Signum 0.212.0. Against an older service `visual describe` stops with a message and nothing else changes.
+
 ## 0.88.0 — 2026-12-17 — Björn Allvin
 
 - **Personal drafts.** `draft create <spec-file> <copy>` makes a draft from a private copy outside the synced folder. Only you see it in Signum, as "Draft (personal)", and every save of the copy updates it, also when a Bash command changed the copy (pushed when the turn ends). `draft list`, `show` (says where the copy is), `diff`, and `update` (link a moved or new copy, or move its base after merging the latest version in).

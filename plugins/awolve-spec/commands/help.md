@@ -128,7 +128,7 @@ Print the following command reference. Do NOT run any scripts — just display t
 ### Visuals
 | Command | Description |
 |---------|-------------|
-| `/awolve-spec:visual` | Create a Visual (static HTML reviewed with boxes and arrows) in a feature or with no feature; set its status; move it; link it to items and epics; list a project's Visuals |
+| `/awolve-spec:visual` | Create a Visual (static HTML reviewed with boxes and arrows) in a feature or with no feature; set its title and description (`describe`); set its status; move it; link it to items and epics; list a project's Visuals |
 
 ### Activity
 | Command | Description |

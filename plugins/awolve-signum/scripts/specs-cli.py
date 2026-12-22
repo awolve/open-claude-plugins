@@ -35,6 +35,7 @@ Usage:
     specs-cli.py visual create <project> [<feature>] <name>
                                        — A new Visual (static HTML, box/arrow review); with no feature it lives
                                          in the project; also: status <path> <status>, move <path> <feature>|--no-feature,
+                                         describe <path> "<text>" [--title "..."],
                                          link|unlink <path> '#N'|E<n>, list <project> — `visual --help`
     specs-cli.py cleanup-synced-tree [--dry-run] [--include-venv]
                                        — Purge legacy in-tree sync/build artifacts (.remote, conflict copies,
@@ -11645,6 +11646,7 @@ def prototype_describe(ref, description=None, title=None, status=None):
 VISUAL_USAGE = """Usage:
   specs-cli.py visual create <project> [<feature>] <name>     — a new Visual, Draft, owned by you (no feature: the project only)
   specs-cli.py visual status <path> <draft|in_review|done|archived>   — the owner only; done and archived lock it
+  specs-cli.py visual describe <path> ["<description>"] [--title "..."]   — the name and text people see; no new version
   specs-cli.py visual move <path> <feature>|--no-feature        — into a feature, to another, or out of all
   specs-cli.py visual link <path> '#N'|E<n>                     — link an item or an epic
   specs-cli.py visual unlink <path> '#N'|E<n>
@@ -11747,6 +11749,26 @@ def visual_status(path, status):
     print(f"Signum: {os.path.basename(path)} is now {resp.get('status', status)}")
 
 
+def visual_describe(path, description=None, title=None):
+    """Set the title and/or the description (empty clears it), without a new version."""
+    data = {}
+    if title is not None:
+        if not title.strip():
+            print("Signum: the title is empty", file=sys.stderr)
+            sys.exit(1)
+        data["title"] = title.strip()
+    if description is not None:
+        data["description"] = description.strip() or None
+    if not data:
+        print(VISUAL_USAGE, file=sys.stderr)
+        sys.exit(1)
+    cfg, headers, _, doc_id, _ = _visual_context(path)
+    resp = _visual_call(f"{cfg['service_url']}/api/visuals/{doc_id}", "PATCH", headers, data)
+    print(f"Signum: updated the {' and '.join(data)} of {os.path.basename(path)}")
+    print(f"  {resp.get('title') or '(no title)'}")
+    print(f"  {resp.get('description') or '(no description)'}")
+
+
 def visual_move(path, feature_name):
     """Move on the service, then move the local file to its new home."""
     cfg, headers, proj, doc_id, abs_path = _visual_context(path)
@@ -11792,7 +11814,8 @@ def visual_list(project_id):
     for v in visuals:
         home = v.get("featureName") or "(no feature)"
         opened = f" · {v['openComments']} open" if v.get("openComments") else ""
-        print(f"  {home}/visuals/{v['name']}  {v['status']}{opened}")
+        title = f"  {v['title']}" if v.get("title") else ""
+        print(f"  {home}/visuals/{v['name']}  {v['status']}{opened}{title}")
 
 
 def visual_main(args):
@@ -11805,6 +11828,19 @@ def visual_main(args):
         visual_create(rest[0], rest[1] if len(rest) == 3 else None, rest[-1])
     elif sub == "status" and len(rest) == 2:
         visual_status(rest[0], rest[1])
+    elif sub == "describe" and rest:
+        title = None
+        if "--title" in rest:
+            i = rest.index("--title")
+            if i + 1 >= len(rest):
+                print(VISUAL_USAGE, file=sys.stderr)
+                sys.exit(1)
+            title = rest[i + 1]
+            rest = rest[:i] + rest[i + 2:]
+        if len(rest) not in (1, 2):
+            print(VISUAL_USAGE, file=sys.stderr)
+            sys.exit(1)
+        visual_describe(rest[0], rest[1] if len(rest) == 2 else None, title)
     elif sub == "move" and len(rest) == 2:
         visual_move(rest[0], None if rest[1] == "--no-feature" else rest[1])
     elif sub in ("link", "unlink") and len(rest) == 2:

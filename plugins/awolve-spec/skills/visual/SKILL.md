@@ -27,6 +27,20 @@ Two example pages that link to each other: `example/login.html` and `example/das
 - The sync header sits at the top inside an HTML comment (`<!-- --- spec_doc_id: … --- -->`). Leave it alone; the plugin keeps it out of what is pushed.
 - After that, every Write or Edit on the file pushes a new version, as for markdown specs.
 
+## Title and description
+
+Every Visual gets both. They are what people see in Signum's lists and above the page; the file name is only its key. Write them in the `<head>` before the first push:
+
+```html
+<title>How the agent answers a question</title>
+<meta name="description" content="The steps from a customer's question to the answer. Look at where access is checked.">
+```
+
+- **Title:** plain words that say what the page shows, not the file name with capitals.
+- **Description:** one or two sentences on what it shows and what reviewers should look at.
+- New versions update both until someone edits them in Signum; after that the edited text stays. To change them without a new version, or on a Done or Archived Visual: `visual describe <path> "<description>" --title "<title>"`.
+- The empty page `visual create` makes has a title from the file name and no description. Replace the title and add the description.
+
 ## Shape of the page
 
 Signum shows the page with JavaScript off, in an isolated frame. Build only what static HTML and CSS can show.
@@ -68,6 +82,7 @@ Use `<a>` for every clickable thing, styled as a button where a button is meant.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" visual status <path> in_review      # draft | in_review | done | archived — the owner only
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" visual describe <path> "<description>" --title "<title>"
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" visual move <path> <feature>         # or --no-feature; the local file moves too
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" visual link <path> '#12'             # an item; E3 for an epic; `visual unlink` removes
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-cli.py" visual list <project-id>

@@ -126,7 +126,7 @@ Run `/awolve-signum:help` for the full list, or see below:
 
 | Command | Description |
 |---------|-------------|
-| `/awolve-signum:visual` | Create a Visual — a static HTML page reviewed with boxes and arrows (formerly a mockup) — in a feature or with no feature (`create`), set its status (`status`), move it (`move`), link it to items and epics (`link`, `unlink`), and list a project's Visuals (`list`) |
+| `/awolve-signum:visual` | Create a Visual — a static HTML page reviewed with boxes and arrows (formerly a mockup) — in a feature or with no feature (`create`), set its title and description (`describe`), set its status (`status`), move it (`move`), link it to items and epics (`link`, `unlink`), and list a project's Visuals (`list`) |
 
 ### Feedback users
 
