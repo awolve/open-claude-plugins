@@ -11765,8 +11765,9 @@ def visual_describe(path, description=None, title=None):
     cfg, headers, _, doc_id, _ = _visual_context(path)
     resp = _visual_call(f"{cfg['service_url']}/api/visuals/{doc_id}", "PATCH", headers, data)
     print(f"Signum: updated the {' and '.join(data)} of {os.path.basename(path)}")
-    print(f"  {resp.get('title') or '(no title)'}")
-    print(f"  {resp.get('description') or '(no description)'}")
+    print(f"  {_proto_plain(resp.get('title') or '(no title)')}")
+    for line in (resp.get("description") or "(no description)").splitlines():
+        print(f"  {_proto_plain(line)}")
 
 
 def visual_move(path, feature_name):
@@ -11814,7 +11815,7 @@ def visual_list(project_id):
     for v in visuals:
         home = v.get("featureName") or "(no feature)"
         opened = f" · {v['openComments']} open" if v.get("openComments") else ""
-        title = f"  {v['title']}" if v.get("title") else ""
+        title = f"  {_proto_plain(v['title'])}" if v.get("title") else ""
         print(f"  {home}/visuals/{v['name']}  {v['status']}{opened}{title}")
 
 
