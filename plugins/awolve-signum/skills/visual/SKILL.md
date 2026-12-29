@@ -57,6 +57,22 @@ Signum shows the page with JavaScript off, in an isolated frame. Build only what
 - Lay the page out for exactly that width (`body { width: 1280px; margin: 0; }` or a fixed-width wrapper). Signum scales it down on smaller screens, so every viewer sees the same layout and marks land on the same spot.
 - The page can be as tall as it needs. Do not give the page its own scrolling area (`height: 100vh; overflow: auto`): comment marks would drift.
 
+## Show it in a spec document
+
+A Visual can be shown inside the feature's `requirements.md`, `design.md` or `plan.md`. Write it as an image, on a line of its own:
+
+```markdown
+![How a request reaches the store](visuals/request-flow.html)
+```
+
+- The Visual must be in the **same feature** as the document. The path is always `visuals/<name>.html`. Anywhere else (an item, a comment, another feature) Signum shows only its name.
+- The text in the brackets is the caption under the picture. Say what it shows.
+- Signum always shows the latest version. A click opens the Visual itself, where people comment on it.
+- Register the Visual before you push the document that shows it. Until then the document says it is not a Visual in this feature.
+- **Draw it for the column.** The text column is about 440 to 760 px wide and the Visual is scaled down to it. For a diagram use `<meta name="signum:design-width" content="760">`, at most three boxes side by side, and text of at least 16 px. A full screen mockup at 1280 px works too, but its small text can only be read after a click.
+- Give the page its own background colour. The document around it can be light or dark.
+- The document must still make sense without the picture: other Markdown viewers show only the caption.
+
 ## Links
 
 Use `<a>` for every clickable thing, styled as a button where a button is meant. A `<button>` cannot navigate. `#fragment` and `?query` on a link to a Visual are ignored; the target opens at its top.

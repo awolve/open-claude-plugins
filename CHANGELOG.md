@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.90.0 — 2026-12-29 — Björn Allvin
+
+- **Visuals inside spec documents.** `/awolve-signum:req` and `/awolve-signum:design` now say when to show a Visual in the document and how: `![What it shows](visuals/<name>.html)`, for a Visual of the same feature. Boxes and arrows drawn as text in a code block are out.
+- The visual skill says how to draw one for the text column (width, text size, background).
+- Needs Signum 0.216.0. An older service shows a broken image in its place.
+
 ## 0.89.0 — 2026-12-23 — Björn Allvin
 
 - **Titles and descriptions on Visuals.** `visual describe <path> "<description>" [--title "..."]` sets what people see in Signum, without a new version, also on a Done or Archived Visual. `visual list` prints the title.

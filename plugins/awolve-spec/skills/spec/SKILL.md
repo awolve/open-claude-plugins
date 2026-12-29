@@ -23,6 +23,8 @@ These are the only spec document names. Other files in the folder are supporting
 
 Visuals (mockups, wireframes, flows, diagrams) are documents too: static HTML pages under `visuals/` (`visuals/login.html`), with versions, an owner, a status and box-and-arrow comments of their own. A Visual belongs to a feature (`<feature>/visuals/`) or to no feature (`<specs>/visuals/`). The `visual` skill covers how to write and register them; they were called mockups, under `mockups/`, before.
 
+A Visual of the feature can be shown inside its spec documents: `![What it shows](visuals/<name>.html)` on a line of its own. Use one where a picture explains faster than text: how parts connect, a flow with branches, the screens a user meets. Do not draw boxes and arrows as text in a code block. The `visual` skill (§ Show it in a spec document) has the rules.
+
 ### Commands — spec creation
 
 | Command | What it does |

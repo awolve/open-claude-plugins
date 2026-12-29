@@ -44,7 +44,7 @@ Create `${SPEC_DIR}/{NNN}-{feature-name}/design.md`:
 
 ## Architecture
 
-[How this fits into the existing system]
+[How this fits into the existing system. With three or more parts that talk to each other, show it as a Visual: `![What it shows](visuals/architecture.html)`]
 
 ## Components
 
@@ -81,6 +81,15 @@ Create `${SPEC_DIR}/{NNN}-{feature-name}/design.md`:
 Adapt the template to the feature — not every section applies to every feature. Skip sections that don't add value. Add sections that are needed but not in the template.
 
 **Open questions:** don't leave them open. Write your recommended approach as the selected decision (noting it resolves an open question) — the reviewer comments only where they disagree. A design full of unresolved questions pushes the decision work back onto the reader.
+
+**Visuals — show it when a picture explains it faster.** A reviewer should see how the parts fit before reading about each one.
+
+- **Use one for:** the architecture when three or more parts talk to each other, a sequence or data flow with branches, states and what moves between them, a screen whose layout is being decided.
+- **Skip it when** one component changes, or a short list says it as well. Most designs need one Visual or none.
+- **How:** follow the `awolve-spec:visual` skill (§ Show it in a spec document): register the Visual in this feature, then put `![What it shows](visuals/<name>.html)` on a line of its own in the section it explains. Keep a sentence or two of text beside it that says the same thing in short.
+- Never draw boxes and arrows as text in a code block. For a small diagram that needs no design or comments of its own, a ```` ```mermaid ```` block also shows as a picture.
+
+The feature must be registered before a Visual can be, so for a new feature do step 5 first and add the Visual after it.
 
 ### 5. Register and push
 

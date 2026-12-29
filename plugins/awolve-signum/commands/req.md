@@ -100,6 +100,15 @@ Create `${SPEC_DIR}/{NNN}-{feature-name}/requirements.md`:
 - **Describe the user's journey**, not just isolated capabilities — where does this feature sit in their working day?
 - **State the target role explicitly** — who may use this and who must not. The implementing AI reads requirements for security scope, so access boundaries belong in the *what*, not only in the design.
 
+**Visuals — show it when a picture explains it faster.** Requirements are approved by people who may not read code, so show them what they are approving.
+
+- **Use one for:** the screens a user meets (a wireframe when layout is the question), the user's journey through several steps or roles, today's way of working beside the new one.
+- **Skip it when** the acceptance criteria already say it plainly, or the feature has no screens and no flow. Show *what* the user gets, not how it is built; that belongs in `design.md`.
+- **How:** follow the `awolve-signum:visual` skill (§ Show it in a spec document): register the Visual in this feature, then put `![What it shows](visuals/<name>.html)` on a line of its own in the section it explains. Keep a sentence or two of text beside it that says the same thing in short.
+- Never draw boxes and arrows as text in a code block. For a small diagram that needs no design or comments of its own, a ```` ```mermaid ```` block also shows as a picture.
+
+The feature must be registered before a Visual can be, so do step 4 first and add the Visual after it.
+
 ### 4. Register and push
 
 If the feature was created from a backlog item (step 1), it is already registered and linked — register only the document, below.
