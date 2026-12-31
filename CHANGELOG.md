@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.91.0 — 2026-12-31 — Björn Allvin
+
+- **Office attachments are no longer downloaded and written again on every pull.** SharePoint adds its own metadata to a Word, PowerPoint or Excel file it stores, so the file never had the size Signum expects. In a folder synced to several machines, each pull rewrote it and OneDrive made `<name>-<Machine>` copies. A pull now compares the document itself: the same document is left alone, a new version is fetched as before.
+- Works with every Signum version. Nothing changes for other attachments, or outside SharePoint and OneDrive.
+
 ## 0.90.0 — 2026-12-29 — Björn Allvin
 
 - **Visuals inside spec documents.** `/awolve-signum:req` and `/awolve-signum:design` now say when to show a Visual in the document and how: `![What it shows](visuals/<name>.html)`, for a Visual of the same feature. Boxes and arrows drawn as text in a code block are out.

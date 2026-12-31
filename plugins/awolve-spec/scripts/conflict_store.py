@@ -26,6 +26,7 @@ Layout under the cache root:
         <doc_id>.remote         remote content + frontmatter (the old sidecar)
       trash/
         <project_id>/YYYY-MM-DD/...   relocated .specs-trash
+      attachments.json          local path -> the attachment version it was compared with
 """
 
 import json
@@ -225,6 +226,52 @@ def list_conflicts(project_filter=None, prune=True):
     if changed:
         index_save(index)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Attachments compared with the service
+# ---------------------------------------------------------------------------
+# An Office file in a SharePoint folder never has the size the service has for
+# it. Once a pull has compared the two and found the same document, it notes
+# which version it compared and the file's size and time, so the next pull does
+# not download it again. A newer version, or any change to the file, voids the
+# note. Losing it costs one download.
+
+def _attachments_path():
+    return os.path.join(specs_cache_dir(), "attachments.json")
+
+
+def _attachments_load():
+    try:
+        with open(_attachments_path(), "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def attachment_verified(local_path, att_id, updated_at):
+    """True if the file is unchanged since it was found equal to this version."""
+    entry = _attachments_load().get(os.path.abspath(local_path))
+    if not isinstance(entry, dict) or not updated_at:
+        return False
+    try:
+        st = os.stat(local_path)
+    except OSError:
+        return False
+    return entry == {"id": att_id, "updated_at": updated_at, "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+
+
+def attachment_remember(local_path, att_id, updated_at, st):
+    """Note the version a file equals. `st` is its stat from before it was read."""
+    data = _attachments_load()
+    data[os.path.abspath(local_path)] = {
+        "id": att_id, "updated_at": updated_at, "size": st.st_size, "mtime_ns": st.st_mtime_ns,
+    }
+    try:
+        _atomic_write(_attachments_path(), json.dumps(data, indent=2, sort_keys=True))
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------------------

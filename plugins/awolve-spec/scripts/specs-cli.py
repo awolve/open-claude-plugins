@@ -282,6 +282,7 @@ import auth
 import config
 import conflict_store
 import draft_store
+import office_content
 
 
 # ---------------------------------------------------------------------------
@@ -2229,6 +2230,11 @@ def pull_project(
                     continue
             except OSError:
                 pass
+            # SharePoint changes the size of an Office file it stores, so the
+            # check above never passes for one in a synced folder.
+            if conflict_store.attachment_verified(local_path, att_id, att.get("updated_at")):
+                report["unchanged"] += 1
+                continue
 
         dl_url = f"{service_url}/api/sync/attachments/{att_id}"
         try:
@@ -2240,6 +2246,21 @@ def pull_project(
                 print(f"Signum: attachment download failed for '{filename}' — {e}", file=sys.stderr)
             report["skipped_errors"] += 1
             continue
+
+        # The same document with SharePoint's metadata in it is left alone.
+        # Writing it again on every pull, from every machine, is what made
+        # OneDrive fork it into `<name>-<Machine>` copies.
+        if office_content.is_office(filename) and os.path.isfile(local_path):
+            try:
+                before = os.stat(local_path)
+                with open(local_path, "rb") as f:
+                    local_bytes = f.read()
+            except OSError:
+                local_bytes = b""
+            if office_content.same_content(content, local_bytes):
+                conflict_store.attachment_remember(local_path, att_id, att.get("updated_at"), before)
+                report["unchanged"] += 1
+                continue
 
         try:
             atomic_write(local_path, content, binary=True)
