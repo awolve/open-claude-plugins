@@ -21,19 +21,21 @@ OFFICE_EXTS = {".docx", ".pptx", ".xlsx", ".docm", ".pptm", ".xlsm"}
 # Refuse to unpack more than this from one file.
 _MAX_UNPACKED = 300 * 1024 * 1024
 
+# The patterns below stop at the next `<`, so a scan is linear in the part's size
+# however the part is built.
 _ITEM = re.compile(r"^customXml/item(\d+)\.xml$")
-_ROOT = re.compile(rb"<(?![?!])[^>]*>")
+_ROOT = re.compile(rb"<(?![?!])[^<>]*>")
 _SHAREPOINT_ROOTS = (
     (re.compile(rb"^<(?:\w+:)?contentTypeSchema\b"), b"http://schemas.microsoft.com/office/2006/metadata/contentType"),
     (re.compile(rb"^<(?:\w+:)?properties\b"), b"http://schemas.microsoft.com/office/2006/metadata/properties"),
     (re.compile(rb"^<FormTemplates\b"), b"http://schemas.microsoft.com/sharepoint/v3/contenttype/forms"),
 )
-_SHAREPOINT_PROPERTY = re.compile(
-    rb'<property\b[^>]*\bname="(?:ContentTypeId|MediaServiceImageTags)"[^>]*>.*?</property>', re.S)
-_MODIFIED = re.compile(rb"<dcterms:modified\b[^>]*>[^<]*</dcterms:modified>")
-_TYPE_ENTRY = re.compile(rb"<(?:Default|Override)\b[^>]*>")
+_SHAREPOINT_PROPERTY = re.compile(rb'<property\b[^<>]*\bname="(?:ContentTypeId|MediaServiceImageTags)"[^<>]*>')
+_PROPERTY_END = b"</property>"
+_MODIFIED = re.compile(rb"<dcterms:modified\b[^<>]*>[^<]*</dcterms:modified>")
+_TYPE_ENTRY = re.compile(rb"<(?:Default|Override)\b[^<>]*>")
 _PART_NAME = re.compile(rb'PartName="/([^"]*)"')
-_REL_ENTRY = re.compile(rb"<Relationship\b[^>]*>")
+_REL_ENTRY = re.compile(rb"<Relationship\b[^<>]*>")
 _REL_TARGET = re.compile(rb'Target="(?:\.\./|/)*([^"]*)"')
 
 
@@ -56,14 +58,41 @@ def _is_sharepoint_item(data):
     return any(tag.match(root) and namespace in root for tag, namespace in _SHAREPOINT_ROOTS)
 
 
+def _read(z, info, limit):
+    """One entry, counted as it is unpacked: the sizes a zip states can be false."""
+    if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise ValueError("unsupported compression")
+    out = bytearray()
+    with z.open(info) as f:
+        while chunk := f.read(65536):
+            out += chunk
+            if len(out) > limit:
+                raise ValueError("too large to compare")
+    return bytes(out)
+
+
+def _without_sharepoint_properties(data):
+    *properties, rest = data.split(_PROPERTY_END)
+    out = []
+    for p in properties:
+        tag = _SHAREPOINT_PROPERTY.search(p)
+        if tag and b"<property" not in p[tag.end():]:
+            out.append(p[:tag.start()])
+        else:
+            out.append(p + _PROPERTY_END)
+    return b"".join(out) + rest
+
+
 def _document_parts(content):
     with zipfile.ZipFile(io.BytesIO(content)) as z:
         infos = [i for i in z.infolist() if not i.is_dir()]
         if len({i.filename for i in infos}) != len(infos):
             raise ValueError("duplicate zip entry")
-        if sum(i.file_size for i in infos) > _MAX_UNPACKED:
-            raise ValueError("too large to compare")
-        parts = {i.filename: z.read(i) for i in infos}
+        parts = {}
+        left = _MAX_UNPACKED
+        for i in infos:
+            parts[i.filename] = _read(z, i, left)
+            left -= len(parts[i.filename])
 
     dropped = {n for n in parts if n.startswith("[trash]/")}
     for name, data in parts.items():
@@ -72,7 +101,7 @@ def _document_parts(content):
             n = item.group(1)
             dropped |= {name, f"customXml/itemProps{n}.xml", f"customXml/_rels/item{n}.xml.rels"}
     if "docProps/custom.xml" in parts:
-        kept = _SHAREPOINT_PROPERTY.sub(b"", parts["docProps/custom.xml"])
+        kept = _without_sharepoint_properties(parts["docProps/custom.xml"])
         parts["docProps/custom.xml"] = kept
         if b"<property " not in kept:
             dropped.add("docProps/custom.xml")

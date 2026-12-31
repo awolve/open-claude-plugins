@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from unittest import mock
@@ -66,6 +67,16 @@ class SameContentTest(unittest.TestCase):
         for part, data in (("ppt/slides/slide1.xml", "<a:t>Hallo</a:t>"), ("ppt/notesSlides/n1.xml", "<n/>"),
                            ("customXml/item2.xml", '<invoice xmlns="urn:x">1</invoice>')):
             self.assertFalse(office_content.same_content(office(PLAIN), stored("A", parts={part: data})), part)
+
+    def test_hostile_files_are_refused_quickly(self):
+        start = time.monotonic()
+        for part, data in (("docProps/custom.xml", '<property name="ContentTypeId">' * 60000),
+                           ("customXml/item1.xml", "<a " * 600000), ("[Content_Types].xml", "<Default " * 200000),
+                           ("docProps/core.xml", "<dcterms:modified " * 100000)):
+            office_content.same_content(office(dict(PLAIN, **{part: data})), office(PLAIN))
+        self.assertLess(time.monotonic() - start, 5)
+        with mock.patch.object(office_content, "_MAX_UNPACKED", 100):
+            self.assertFalse(office_content.same_content(office(PLAIN), office(PLAIN)))
 
     def test_anything_unreadable_is_not_the_same(self):
         self.assertFalse(office_content.same_content(b"junk", b"junk"))
