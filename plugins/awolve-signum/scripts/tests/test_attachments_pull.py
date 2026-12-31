@@ -71,6 +71,8 @@ class SameContentTest(unittest.TestCase):
     def test_hostile_files_are_refused_quickly(self):
         start = time.monotonic()
         for part, data in (("docProps/custom.xml", '<property name="ContentTypeId">' * 60000),
+                           ("docProps/custom.xml", "<property " + 'name="ContentTypeId" ' * 100000 + "</property>"),
+                           ("ppt/_rels/presentation.xml.rels", '<Relationship Target="' + "/" * 1000000 + ">"),
                            ("customXml/item1.xml", "<a " * 600000), ("[Content_Types].xml", "<Default " * 200000),
                            ("docProps/core.xml", "<dcterms:modified " * 100000)):
             office_content.same_content(office(dict(PLAIN, **{part: data})), office(PLAIN))

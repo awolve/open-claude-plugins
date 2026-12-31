@@ -30,13 +30,15 @@ _SHAREPOINT_ROOTS = (
     (re.compile(rb"^<(?:\w+:)?properties\b"), b"http://schemas.microsoft.com/office/2006/metadata/properties"),
     (re.compile(rb"^<FormTemplates\b"), b"http://schemas.microsoft.com/sharepoint/v3/contenttype/forms"),
 )
-_SHAREPOINT_PROPERTY = re.compile(rb'<property\b[^<>]*\bname="(?:ContentTypeId|MediaServiceImageTags)"[^<>]*>')
+_PROPERTY = re.compile(rb"<property\b[^<>]*>")
+_SHAREPOINT_NAME = re.compile(rb'\bname="(?:ContentTypeId|MediaServiceImageTags)"')
 _PROPERTY_END = b"</property>"
 _MODIFIED = re.compile(rb"<dcterms:modified\b[^<>]*>[^<]*</dcterms:modified>")
 _TYPE_ENTRY = re.compile(rb"<(?:Default|Override)\b[^<>]*>")
 _PART_NAME = re.compile(rb'PartName="/([^"]*)"')
 _REL_ENTRY = re.compile(rb"<Relationship\b[^<>]*>")
-_REL_TARGET = re.compile(rb'Target="(?:\.\./|/)*([^"]*)"')
+_REL_TARGET = re.compile(rb'Target="([^"]*)"')
+_LEADING_DIRS = re.compile(rb"^(?:\.\./|/)+")
 
 
 def is_office(filename):
@@ -75,8 +77,8 @@ def _without_sharepoint_properties(data):
     *properties, rest = data.split(_PROPERTY_END)
     out = []
     for p in properties:
-        tag = _SHAREPOINT_PROPERTY.search(p)
-        if tag and b"<property" not in p[tag.end():]:
+        tag = _PROPERTY.search(p)
+        if tag and _SHAREPOINT_NAME.search(tag.group(0)) and b"<property" not in p[tag.end():]:
             out.append(p[:tag.start()])
         else:
             out.append(p + _PROPERTY_END)
@@ -123,6 +125,6 @@ def _entries(data, entry, ref, dropped):
     out = []
     for e in entry.findall(data):
         m = ref.search(e)
-        if not (m and m.group(1).decode("utf-8") in dropped):
+        if not (m and _LEADING_DIRS.sub(b"", m.group(1)).decode("utf-8") in dropped):
             out.append(e)
     return b"\n".join(sorted(out))
